@@ -1,7 +1,20 @@
 export interface User {
   id: number;
   email: string;
+  name?: string;
   role: string;
+}
+
+export interface Profile {
+  id: number;
+  email: string;
+  name: string;
+  role: string;
+}
+
+export interface Equipment {
+  id: number;
+  name: string;
 }
 
 export interface LoginResponse {
@@ -14,6 +27,8 @@ export interface Room {
   name: string;
   capacity: number;
   building?: string;
+  floor?: number | null;
+  is_active?: number;
 }
 
 export interface Booking {

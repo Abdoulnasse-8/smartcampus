@@ -80,7 +80,14 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <p className="mt-4 text-xs text-slate-400">
+        <p className="mt-4 text-sm text-slate-600">
+          Pas de compte ?{' '}
+          <a href="/register" className="font-medium text-indigo-600 hover:underline">
+            S&apos;inscrire
+          </a>
+        </p>
+
+        <p className="mt-2 text-xs text-slate-400">
           Démo : admin@smartcampus.com / password123
         </p>
       </div>

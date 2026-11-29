@@ -38,8 +38,8 @@ router.post('/', requireAuth, async (req, res, next) => {
       return res.status(400).json({ error: "heure_fin doit être postérieure à heure_debut" });
     }
 
-    const room = await get('SELECT id, name FROM rooms WHERE id = ?', [room_id]);
-    if (!room) {
+    const room = await get('SELECT id, name, is_active FROM rooms WHERE id = ?', [room_id]);
+    if (!room || Number(room.is_active) === 0) {
       return res.status(404).json({ error: 'Salle inexistante' });
     }
 
