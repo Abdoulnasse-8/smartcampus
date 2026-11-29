@@ -70,4 +70,27 @@ router.post('/', requireAuth, async (req, res, next) => {
   }
 });
 
+// Annulation (SC-21) : propriétaire ou admin ; le créneau est libéré (suppression)
+router.delete('/:id', requireAuth, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(404).json({ error: 'Réservation inexistante' });
+    }
+
+    const booking = await get('SELECT id, user_id FROM bookings WHERE id = ?', [id]);
+    if (!booking) {
+      return res.status(404).json({ error: 'Réservation inexistante' });
+    }
+    if (booking.user_id !== req.user.id && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Vous ne pouvez annuler que vos propres réservations' });
+    }
+
+    await run('DELETE FROM bookings WHERE id = ?', [id]);
+    return res.status(200).json({ message: 'Réservation annulée', id });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 module.exports = router;

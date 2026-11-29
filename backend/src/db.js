@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS rooms (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL UNIQUE,
-  capacity INTEGER NOT NULL
+  capacity INTEGER NOT NULL,
+  building TEXT NOT NULL DEFAULT 'Principal'
 );
 
 CREATE TABLE IF NOT EXISTS bookings (
@@ -46,7 +47,8 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS rooms (
   id SERIAL PRIMARY KEY,
   name TEXT NOT NULL UNIQUE,
-  capacity INTEGER NOT NULL
+  capacity INTEGER NOT NULL,
+  building TEXT NOT NULL DEFAULT 'Principal'
 );
 
 CREATE TABLE IF NOT EXISTS bookings (
@@ -77,12 +79,17 @@ async function init() {
     });
     await pool.query('SELECT 1');
     await pool.query(POSTGRES_SCHEMA);
+    await pool.query("ALTER TABLE rooms ADD COLUMN IF NOT EXISTS building TEXT NOT NULL DEFAULT 'Principal'");
   } else {
     const Database = require('better-sqlite3');
     sqlite = new Database(config.DB_PATH);
     sqlite.pragma('journal_mode = ' + (config.DB_PATH === ':memory:' ? 'memory' : 'wal'));
     sqlite.pragma('foreign_keys = ON');
     sqlite.exec(SQLITE_SCHEMA);
+    const cols = sqlite.prepare('PRAGMA table_info(rooms)').all();
+    if (!cols.some((c) => c.name === 'building')) {
+      sqlite.exec("ALTER TABLE rooms ADD COLUMN building TEXT NOT NULL DEFAULT 'Principal'");
+    }
   }
   await seed();
 }
@@ -132,13 +139,13 @@ async function seed() {
   const roomCount = Number((await get('SELECT COUNT(*) AS c FROM rooms')).c);
   if (roomCount === 0) {
     const rooms = [
-      ['Amphi A', 120],
-      ['B101', 30],
-      ['B102', 30],
-      ['Labo Info', 24],
+      ['Amphi A', 120, 'Bâtiment A'],
+      ['B101', 30, 'Bâtiment B'],
+      ['B102', 30, 'Bâtiment B'],
+      ['Labo Info', 24, 'Bâtiment C'],
     ];
-    for (const [name, capacity] of rooms) {
-      await run('INSERT INTO rooms (name, capacity) VALUES (?, ?)', [name, capacity]);
+    for (const [name, capacity, building] of rooms) {
+      await run('INSERT INTO rooms (name, capacity, building) VALUES (?, ?, ?)', [name, capacity, building]);
     }
   }
 }
