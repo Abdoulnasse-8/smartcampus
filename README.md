@@ -108,6 +108,32 @@ Le driver de base est choisi par variables d'environnement : `DB_DRIVER=sqlite`
 (défaut) ou `DB_DRIVER=postgres` + `DATABASE_URL` (voir `backend/.env.example`).
 Dans Compose, l'API joint PostgreSQL par le **nom du service** (`postgres`).
 
+## Kubernetes
+
+Manifests dans `k8s/` : API (2 réplicas), frontend, PostgreSQL (volume persistant),
+ConfigMap et Secrets. Les images doivent exister localement
+(`smartcampus:1.0`, `smartcampus-front:v1`, voir section Docker).
+
+```bash
+# Docker Desktop : Settings > Kubernetes > Enable Kubernetes
+kubectl apply -f k8s/
+kubectl get pods -w                       # tous « Running » / « 1/1 »
+kubectl port-forward svc/smartcampus 8080:80   # API  -> http://localhost:8080
+# Frontend (NodePort)                      -> http://localhost:30300
+kubectl delete -f k8s/                    # nettoyage
+```
+
+Les secrets de `k8s/app-secret.yaml` sont des valeurs de **développement** : les
+remplacer (voir le commentaire du fichier) pour tout autre usage.
+
+## Jenkins : webhook GitHub
+
+Le `Jenkinsfile` déclare `githubPush()`. Dans Jenkins : plugin *GitHub*, job
+`smartcampus-pipeline` > Build Triggers > *GitHub hook trigger for GITScm polling*
+(décocher Poll SCM). Dans GitHub : Settings > Webhooks > Payload URL
+`https://<url-jenkins>/github-webhook/`, type `application/json`, événement *push*.
+L'étape `Docker` du pipeline est ignorée si l'agent n'a pas Docker.
+
 ## Déclenchement automatique
 
 Le job Jenkins `smartcampus-pipeline` est configuré avec un trigger **Poll SCM**

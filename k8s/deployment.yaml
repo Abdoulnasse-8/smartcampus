@@ -9,7 +9,9 @@ metadata:
   name: smartcampus
 
 spec:
-  replicas: 3
+  # 2 réplicas : l'état est dans PostgreSQL (postgres.yaml), pas dans le pod.
+  # Avec SQLite chaque pod aurait SA base -> données incohérentes entre réplicas.
+  replicas: 2
 
   selector:
     matchLabels:
@@ -23,10 +25,29 @@ spec:
     spec:
       containers:
         - name: smartcampus
-          image: smartcampus:v1
+          image: smartcampus:1.0   # même tag que compose.yaml / Jenkins
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
+          env:
+            - name: DB_DRIVER
+              value: postgres
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: smartcampus-secrets
+                  key: POSTGRES_PASSWORD
+            # $(VAR) : Kubernetes substitue la variable définie juste au-dessus
+            - name: DATABASE_URL
+              value: postgres://smartcampus:$(POSTGRES_PASSWORD)@postgres:5432/smartcampus
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: smartcampus-secrets
+                  key: JWT_SECRET
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
           volumeMounts :
             - name: smartcampus-vm
               mountPath: /smartcampus/configfile
@@ -52,7 +73,7 @@ spec:
             httpGet:
               path: /api/health
               port: 8080
-            periodSeconds: 30 #time to perform the probe , if it fails it delete the pod and redirect the traffic 
+            periodSeconds: 10 #time to perform the probe , if it fails it delete the pod and redirect the traffic 
       #independent volumes from containers 
       volumes:
         - name : smartcampus-vm
