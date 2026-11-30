@@ -3,6 +3,8 @@ const cors = require('cors');
 const authRoutes = require('./routes/auth');
 const roomRoutes = require('./routes/rooms');
 const bookingRoutes = require('./routes/bookings');
+const userRoutes = require('./routes/users');
+const equipmentRoutes = require('./routes/equipments');
 
 const app = express();
 
@@ -16,6 +18,8 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/rooms', roomRoutes);
 app.use('/api/bookings', bookingRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/equipments', equipmentRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ error: 'Route inconnue' });

@@ -2,16 +2,27 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { logout } from '@/lib/api';
+import { useEffect, useState } from 'react';
+import { currentUser, logout } from '@/lib/api';
 
-const links = [
+const baseLinks = [
   { href: '/dashboard', label: 'Tableau de bord' },
   { href: '/rooms', label: 'Salles & Réservation' },
+  { href: '/profile', label: 'Mon profil' },
 ];
 
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    setIsAdmin(currentUser()?.role === 'admin');
+  }, []);
+
+  const links = isAdmin
+    ? [...baseLinks, { href: '/admin/rooms', label: 'Administration' }]
+    : baseLinks;
 
   function handleLogout() {
     logout();

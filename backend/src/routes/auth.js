@@ -17,4 +17,17 @@ router.post('/login', async (req, res, next) => {
   }
 });
 
+router.post('/register', async (req, res, next) => {
+  try {
+    const { name, email, password } = req.body;
+    const user = await authService.register({ name, email, password });
+    return res.status(201).json(user);
+  } catch (err) {
+    if (err.statusCode) {
+      return res.status(err.statusCode).json({ error: err.message });
+    }
+    return next(err);
+  }
+});
+
 module.exports = router;
