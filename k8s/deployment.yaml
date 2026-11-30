@@ -23,6 +23,14 @@ spec:
         app: smartcampus
 
     spec:
+      # L'API ne démarre qu'une fois PostgreSQL prêt (sinon ECONNREFUSED -> CrashLoopBackOff)
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:16-alpine
+          command:
+            - sh
+            - -c
+            - until pg_isready -h postgres -p 5432 -U smartcampus; do echo "attente de postgres..."; sleep 2; done
       containers:
         - name: smartcampus
           image: smartcampus:1.0   # même tag que compose.yaml / Jenkins
