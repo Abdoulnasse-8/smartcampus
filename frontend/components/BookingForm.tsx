@@ -14,6 +14,7 @@ export default function BookingForm({ rooms, onBooked }: Props) {
   const [date, setDate] = useState('');
   const [heureDebut, setHeureDebut] = useState('');
   const [heureFin, setHeureFin] = useState('');
+  const [purpose, setPurpose] = useState('');
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -28,8 +29,15 @@ export default function BookingForm({ rooms, onBooked }: Props) {
         date,
         heure_debut: heureDebut,
         heure_fin: heureFin,
+        purpose,
       });
-      setMessage({ type: 'ok', text: `Réservation confirmée : ${data.room_name} le ${data.date}` });
+      setMessage({
+        type: 'ok',
+        text:
+          data.status === 'pending'
+            ? `Demande envoyée : ${data.room_name} le ${data.date} (en attente de validation)`
+            : `Réservation confirmée : ${data.room_name} le ${data.date}`,
+      });
       onBooked?.(data);
     } catch (err: unknown) {
       const text =
@@ -98,6 +106,18 @@ export default function BookingForm({ rooms, onBooked }: Props) {
             onChange={(e) => setHeureFin(e.target.value)}
             className={inputClass}
             required
+          />
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="block text-sm font-medium text-slate-700">Motif (optionnel)</label>
+          <input
+            type="text"
+            maxLength={200}
+            value={purpose}
+            onChange={(e) => setPurpose(e.target.value)}
+            className={inputClass}
+            placeholder="TP, réunion, soutenance…"
           />
         </div>
       </div>

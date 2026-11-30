@@ -94,6 +94,9 @@ const MIGRATIONS = [
   ['rooms', 'is_active', 'INTEGER NOT NULL DEFAULT 1'],
   ['users', 'name', "TEXT NOT NULL DEFAULT ''"],
   ['users', 'is_active', 'INTEGER NOT NULL DEFAULT 1'],
+  ['rooms', 'requires_approval', 'INTEGER NOT NULL DEFAULT 0'],
+  ['bookings', 'purpose', "TEXT NOT NULL DEFAULT ''"],
+  ['bookings', 'status', "TEXT NOT NULL DEFAULT 'approved'"],
 ];
 
 // PostgreSQL utilise $1, $2... ; SQLite et notre code restent sur '?'
