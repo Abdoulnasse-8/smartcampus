@@ -1,115 +1,142 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Navbar from '@/components/Navbar';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
+import AppShell from '@/components/AppShell';
+import BookingForm, { Draft } from '@/components/BookingForm';
+import Confetti from '@/components/Confetti';
+import Icon from '@/components/Icon';
+import { useToast } from '@/components/Providers';
 import RoomCard from '@/components/RoomCard';
-import BookingForm from '@/components/BookingForm';
-import { api } from '@/lib/api';
+import RoomTimeline from '@/components/RoomTimeline';
+import { api, errorMessage } from '@/lib/api';
+import { fmtDateLong, isoDate, roomGradient } from '@/lib/design';
 import type { Room } from '@/lib/types';
 
+const today = () => isoDate(new Date());
+
 export default function RoomsPage() {
+  const toast = useToast();
   const [rooms, setRooms] = useState<Room[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [filters, setFilters] = useState({
-    date: '',
-    heure_debut: '',
-    heure_fin: '',
-    capacity: '',
-    building: '',
-  });
-  const [searchError, setSearchError] = useState('');
+  const [filters, setFilters] = useState({ date: '', heure_debut: '', heure_fin: '', capacity: '', building: '' });
+  const [available, setAvailable] = useState<Set<number> | null>(null);
   const [searching, setSearching] = useState(false);
-  const [available, setAvailable] = useState<Room[] | null>(null);
+  const [draft, setDraft] = useState<Draft>({ roomId: '', date: today(), start: '', end: '', purpose: '' });
+  const [burst, setBurst] = useState(0);
+  const [refresh, setRefresh] = useState(0);
 
-  async function search(e: React.FormEvent) {
+  useEffect(() => {
+    api.get<Room[]>('/rooms')
+      .then(({ data }) => { setRooms(data); if (data[0]) setDraft((d) => ({ ...d, roomId: data[0].id })); })
+      .catch(() => setError('Impossible de charger les salles'))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const buildings = useMemo(() => Array.from(new Set(rooms.map((r) => r.building).filter(Boolean))) as string[], [rooms]);
+  const selected = rooms.find((r) => r.id === draft.roomId);
+  const shown = available ? rooms.filter((r) => available.has(r.id)) : rooms;
+
+  async function search(e: FormEvent) {
     e.preventDefault();
-    setSearchError('');
     setSearching(true);
     try {
       const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v));
       const { data } = await api.get<Room[]>('/rooms/available', { params });
-      setAvailable(data);
-    } catch (err: any) {
+      setAvailable(new Set(data.map((r) => r.id)));
+      toast.push('info', data.length ? `${data.length} salle${data.length > 1 ? 's' : ''} disponible${data.length > 1 ? 's' : ''}` : 'Aucune salle libre sur ce créneau');
+      if (filters.date) setDraft((d) => ({ ...d, date: filters.date, start: filters.heure_debut || d.start, end: filters.heure_fin || d.end }));
+    } catch (err) {
       setAvailable(null);
-      setSearchError(err?.response?.data?.error ?? 'Recherche impossible');
+      toast.push('error', errorMessage(err, 'Recherche impossible'));
     } finally {
       setSearching(false);
     }
   }
 
-  const shown = available ?? rooms;
-  const field = 'w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm';
-
-  useEffect(() => {
-    api
-      .get<Room[]>('/rooms')
-      .then(({ data }) => setRooms(data))
-      .catch(() => setError('Impossible de charger les salles'))
-      .finally(() => setLoading(false));
-  }, []);
-
   return (
-    <>
-      <Navbar />
-      <main className="mx-auto max-w-5xl px-4 py-8">
-        <h1 className="text-xl font-bold text-slate-900">Salles disponibles</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Consultez les salles et réservez un créneau
-        </p>
+    <AppShell title="Salles" subtitle="Trouvez une salle libre et réservez votre créneau en un clic">
+      <Confetti burst={burst} />
 
-        <form onSubmit={search} className="mt-6 grid gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-3">
-          <input type="date" required className={field} value={filters.date}
-            onChange={(e) => setFilters({ ...filters, date: e.target.value })} />
-          <input type="time" required className={field} value={filters.heure_debut}
-            onChange={(e) => setFilters({ ...filters, heure_debut: e.target.value })} />
-          <input type="time" required className={field} value={filters.heure_fin}
-            onChange={(e) => setFilters({ ...filters, heure_fin: e.target.value })} />
-          <input type="number" min={0} placeholder="Capacité min." className={field} value={filters.capacity}
-            onChange={(e) => setFilters({ ...filters, capacity: e.target.value })} />
-          <input type="text" placeholder="Bâtiment" className={field} value={filters.building}
-            onChange={(e) => setFilters({ ...filters, building: e.target.value })} />
-          <div className="flex gap-2">
-            <button type="submit" disabled={searching}
-              className="flex-1 rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
-              Rechercher
-            </button>
-            {available && (
-              <button type="button" onClick={() => setAvailable(null)}
-                className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-600">
-                Réinitialiser
-              </button>
+      <form onSubmit={search} className="card animate-fade-up grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6">
+        <div className="lg:col-span-1"><label className="label">Date</label>
+          <input type="date" required className="input" value={filters.date} onChange={(e) => setFilters({ ...filters, date: e.target.value })} /></div>
+        <div><label className="label">De</label>
+          <input type="time" required className="input" value={filters.heure_debut} onChange={(e) => setFilters({ ...filters, heure_debut: e.target.value })} /></div>
+        <div><label className="label">À</label>
+          <input type="time" required className="input" value={filters.heure_fin} onChange={(e) => setFilters({ ...filters, heure_fin: e.target.value })} /></div>
+        <div><label className="label">Capacité min.</label>
+          <input type="number" min={0} className="input" placeholder="ex. 30" value={filters.capacity} onChange={(e) => setFilters({ ...filters, capacity: e.target.value })} /></div>
+        <div><label className="label">Bâtiment</label>
+          <select className="input" value={filters.building} onChange={(e) => setFilters({ ...filters, building: e.target.value })}>
+            <option value="">Tous</option>
+            {buildings.map((b) => <option key={b}>{b}</option>)}
+          </select></div>
+        <div className="flex items-end gap-2">
+          <button type="submit" disabled={searching} className="btn btn-primary flex-1"><Icon name="search" size={15} /> Chercher</button>
+          {available && <button type="button" className="btn" onClick={() => setAvailable(null)} aria-label="Réinitialiser"><Icon name="x" size={15} /></button>}
+        </div>
+      </form>
+
+      {error && <p className="mt-4 rounded-lg bg-rose-500/10 px-3 py-2 text-sm text-rose-600">{error}</p>}
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_24rem]">
+        <section>
+          {loading ? (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="skeleton h-36" />)}</div>
+          ) : shown.length === 0 ? (
+            <div className="card muted p-10 text-center text-sm">
+              <Icon name="door" size={32} className="mx-auto mb-3 opacity-50" />
+              Aucune salle libre sur ce créneau. Essayez un autre horaire.
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {shown.map((r, i) => (
+                <RoomCard key={r.id} room={r} index={i} free={Boolean(available)} selected={r.id === draft.roomId}
+                  onSelect={() => setDraft({ ...draft, roomId: r.id, start: '', end: '' })} />
+              ))}
+            </div>
+          )}
+        </section>
+
+        <aside className="lg:sticky lg:top-6 lg:self-start">
+          <div className="card animate-pop overflow-hidden">
+            {selected ? (
+              <>
+                <div className="p-5 text-white" style={{ background: roomGradient(selected.name) }}>
+                  <p className="text-xs font-semibold uppercase tracking-widest text-white/75">Réserver</p>
+                  <h2 className="mt-1 text-2xl font-extrabold">{selected.name}</h2>
+                  <p className="mt-1 flex items-center gap-3 text-sm text-white/85">
+                    <span className="flex items-center gap-1"><Icon name="users" size={14} /> {selected.capacity} places</span>
+                    <span className="flex items-center gap-1"><Icon name="building" size={14} /> {selected.building}</span>
+                  </p>
+                </div>
+                <div className="space-y-5 p-5">
+                  <div>
+                    <label className="label">Jour</label>
+                    <input type="date" className="input" min={today()} value={draft.date}
+                      onChange={(e) => setDraft({ ...draft, date: e.target.value, start: '', end: '' })} />
+                    {draft.date && <p className="muted mt-1.5 text-xs capitalize">{fmtDateLong(draft.date)}</p>}
+                  </div>
+                  <RoomTimeline key={`${selected.id}-${refresh}`} roomId={selected.id} date={draft.date} start={draft.start} end={draft.end}
+                    onPick={(s, e) => setDraft({ ...draft, start: s, end: e })} />
+                  <BookingForm draft={draft} setDraft={setDraft}
+                    onError={(m) => toast.push('error', m)}
+                    onBooked={(b) => {
+                      setBurst((n) => n + 1);
+                      setRefresh((n) => n + 1);
+                      toast.push('success', b.status === 'pending'
+                        ? `Demande envoyée : ${b.room_name}, en attente de validation`
+                        : `C'est réservé ! ${b.room_name} le ${b.date}, ${b.heure_debut}–${b.heure_fin}`);
+                    }} />
+                </div>
+              </>
+            ) : (
+              <p className="muted p-8 text-center text-sm">Sélectionnez une salle pour voir ses créneaux.</p>
             )}
           </div>
-          {searchError && <p className="text-sm text-red-600 sm:col-span-3">{searchError}</p>}
-        </form>
-
-        {loading && <p className="mt-6 text-sm text-slate-500">Chargement…</p>}
-        {error && <p className="mt-6 text-sm text-red-600">{error}</p>}
-
-        {!loading && !error && (
-          <div className="mt-6 grid gap-8 lg:grid-cols-2">
-            <section>
-              <div className="grid gap-3">
-                {available && shown.length === 0 && (
-                  <p className="text-sm text-slate-500">Aucune salle disponible sur ce créneau.</p>
-                )}
-                {shown.map((room) => (
-                  <RoomCard key={room.id} room={room} />
-                ))}
-              </div>
-            </section>
-
-            <section>
-              {rooms.length > 0 ? (
-                <BookingForm rooms={rooms} />
-              ) : (
-                <p className="text-sm text-slate-500">Aucune salle disponible.</p>
-              )}
-            </section>
-          </div>
-        )}
-      </main>
-    </>
+        </aside>
+      </div>
+    </AppShell>
   );
 }
