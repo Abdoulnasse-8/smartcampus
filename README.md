@@ -134,6 +134,18 @@ Le `Jenkinsfile` déclare `githubPush()`. Dans Jenkins : plugin *GitHub*, job
 `https://<url-jenkins>/github-webhook/`, type `application/json`, événement *push*.
 L'étape `Docker` du pipeline est ignorée si l'agent n'a pas Docker.
 
+**Jenkins en local (WSL) :** exposer le port 8090 avec un tunnel sans compte :
+
+```bash
+winget install --id Cloudflare.cloudflared -e
+cloudflared tunnel --url http://localhost:8090   # affiche https://xxxx.trycloudflare.com
+```
+
+Payload URL du webhook : `https://xxxx.trycloudflare.com/github-webhook/`. L'adresse change à
+chaque démarrage du tunnel : mettre à jour le webhook (Settings > Webhooks) quand elle change.
+Vérification : *Recent Deliveries* doit afficher `200`, et un push sur `main` lance un build en
+quelques secondes (Poll SCM désactivé).
+
 ## Déclenchement automatique
 
 Le job Jenkins `smartcampus-pipeline` est configuré avec un trigger **Poll SCM**
