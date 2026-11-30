@@ -8,6 +8,7 @@ import { currentUser, logout } from '@/lib/api';
 const baseLinks = [
   { href: '/dashboard', label: 'Tableau de bord' },
   { href: '/rooms', label: 'Salles & Réservation' },
+  { href: '/calendar', label: 'Calendrier' },
   { href: '/profile', label: 'Mon profil' },
 ];
 
@@ -21,7 +22,11 @@ export default function Navbar() {
   }, []);
 
   const links = isAdmin
-    ? [...baseLinks, { href: '/admin/rooms', label: 'Administration' }]
+    ? [
+        ...baseLinks,
+        { href: '/admin/rooms', label: 'Salles (admin)' },
+        { href: '/admin/bookings', label: 'Validation' },
+      ]
     : baseLinks;
 
   function handleLogout() {

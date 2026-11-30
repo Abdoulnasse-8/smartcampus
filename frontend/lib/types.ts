@@ -29,6 +29,21 @@ export interface Room {
   building?: string;
   floor?: number | null;
   is_active?: number;
+  requires_approval?: number;
+}
+
+export type BookingStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
+
+export interface CalendarEvent {
+  id: number;
+  room_id: number;
+  room_name: string;
+  date: string;
+  heure_debut: string;
+  heure_fin: string;
+  status: BookingStatus;
+  mine: boolean;
+  purpose?: string;
 }
 
 export interface Booking {
@@ -38,6 +53,10 @@ export interface Booking {
   date: string;
   heure_debut: string;
   heure_fin: string;
+  purpose?: string;
+  status: BookingStatus;
+  user_email?: string;
+  building?: string;
   room_name: string;
   capacity?: number;
   created_at?: string;

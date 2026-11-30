@@ -34,13 +34,27 @@ smartcampus/
 
 ## API REST
 
-| Méthode | Route             | Auth | Description                          |
-| ------- | ----------------- | ---- | ------------------------------------ |
-| GET     | `/api/health`     | Non  | État du service                      |
-| POST    | `/api/auth/login` | Non  | Connexion, renvoie un JWT            |
-| GET     | `/api/rooms`      | Oui  | Liste des salles                     |
-| GET     | `/api/bookings`   | Oui  | Réservations de l'utilisateur        |
-| POST    | `/api/bookings`   | Oui  | Réserve une salle (détection conflit)|
+| Méthode | Route                         | Auth  | Description                                                  |
+| ------- | ----------------------------- | ----- | ------------------------------------------------------------ |
+| GET     | `/api/health`                 | Non   | État du service                                              |
+| POST    | `/api/auth/login`             | Non   | Connexion, renvoie un JWT                                    |
+| POST    | `/api/auth/register`          | Non   | Inscription (rôle `student`)                                 |
+| GET/PUT | `/api/users/me`               | Oui   | Consulter / modifier son profil                              |
+| GET     | `/api/rooms`                  | Oui   | Salles actives (`?all=1` : admin, inclut les désactivées)    |
+| GET     | `/api/rooms/available`        | Oui   | Salles libres (`date`, `heure_debut`, `heure_fin`, `capacity`, `building`) |
+| GET     | `/api/rooms/:id`              | Oui   | Fiche : équipements + planning du jour (`?date=`)            |
+| POST/PUT/DELETE | `/api/rooms[/:id]`    | Admin | Gestion des salles (`requires_approval` = salle sensible)    |
+| GET/POST/DELETE | `/api/equipments[/:id]` | Oui / Admin | Équipements                                       |
+| GET     | `/api/bookings`               | Oui   | Historique paginé : `page`, `limit`, `status`, `from`, `to` (total dans `X-Total-Count`) ; `all=1` admin |
+| POST    | `/api/bookings`               | Oui   | Réserver (conflit 409, règles métier 422, `purpose`)         |
+| PUT     | `/api/bookings/:id`           | Oui   | Modifier date / horaire / motif (re-vérifie les conflits)    |
+| DELETE  | `/api/bookings/:id`           | Oui   | Annuler (statut `cancelled`, créneau libéré)                 |
+| PATCH   | `/api/bookings/:id/status`    | Admin | Valider (`approved`) ou refuser (`rejected`)                 |
+| GET     | `/api/bookings/calendar`      | Oui   | Planning d'une période (`from`, `to`, `room_id`)             |
+
+Règles métier (modifiables par variables d'environnement) : ouverture `BOOKING_OPEN=08:00` –
+`BOOKING_CLOSE=20:00`, durée max `BOOKING_MAX_HOURS=4`, quota `BOOKING_MAX_ACTIVE=5`
+réservations actives par étudiant. Statuts : `pending`, `approved`, `rejected`, `cancelled`.
 
 ## Démarrage
 

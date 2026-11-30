@@ -6,7 +6,7 @@ import { api, currentUser, errorMessage } from '@/lib/api';
 import type { Equipment, Room } from '@/lib/types';
 
 const input = 'w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm';
-const empty = { name: '', capacity: '', building: '', floor: '' };
+const empty = { name: '', capacity: '', building: '', floor: '', requires_approval: false };
 
 export default function AdminRoomsPage() {
   const [allowed, setAllowed] = useState<boolean | null>(null);
@@ -51,6 +51,7 @@ export default function AdminRoomsPage() {
         building: form.building || undefined,
         floor: form.floor === '' ? undefined : Number(form.floor),
         equipment_ids: selected,
+        requires_approval: form.requires_approval,
       });
       setForm(empty);
       setSelected([]);
@@ -80,6 +81,11 @@ export default function AdminRoomsPage() {
           <input required type="number" min={1} placeholder="Capacité" className={input} value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} />
           <input placeholder="Bâtiment" className={input} value={form.building} onChange={(e) => setForm({ ...form, building: e.target.value })} />
           <input type="number" placeholder="Étage" className={input} value={form.floor} onChange={(e) => setForm({ ...form, floor: e.target.value })} />
+          <label className="flex items-center gap-2 text-sm sm:col-span-4">
+            <input type="checkbox" checked={form.requires_approval}
+              onChange={(e) => setForm({ ...form, requires_approval: e.target.checked })} />
+            Salle sensible : les réservations nécessitent la validation d&apos;un admin
+          </label>
           <div className="flex flex-wrap gap-3 text-sm sm:col-span-4">
             {equipments.map((eq) => (
               <label key={eq.id} className="flex items-center gap-1">
@@ -111,6 +117,7 @@ export default function AdminRoomsPage() {
                 <th className="px-4 py-3 font-medium">Salle</th>
                 <th className="px-4 py-3 font-medium">Bâtiment</th>
                 <th className="px-4 py-3 font-medium">Capacité</th>
+                <th className="px-4 py-3 font-medium">Validation</th>
                 <th className="px-4 py-3 font-medium">État</th>
                 <th className="px-4 py-3" />
               </tr>
@@ -121,6 +128,7 @@ export default function AdminRoomsPage() {
                   <td className="px-4 py-3 font-medium text-slate-900">{r.name}</td>
                   <td className="px-4 py-3 text-slate-600">{r.building}</td>
                   <td className="px-4 py-3 text-slate-600">{r.capacity}</td>
+                  <td className="px-4 py-3 text-slate-600">{r.requires_approval ? 'Requise' : '—'}</td>
                   <td className="px-4 py-3">
                     <span className={r.is_active ? 'text-green-600' : 'text-slate-400'}>{r.is_active ? 'Active' : 'Désactivée'}</span>
                   </td>
