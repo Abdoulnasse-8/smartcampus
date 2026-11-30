@@ -42,6 +42,7 @@ router.get('/available', requireAuth, async (req, res, next) => {
          AND NOT EXISTS (
            SELECT 1 FROM bookings b
            WHERE b.room_id = r.id AND b.date = ?
+             AND b.status IN ('pending', 'approved')
              AND b.heure_debut < ? AND b.heure_fin > ?
          )${buildingClause}
        ORDER BY r.name`,
@@ -89,6 +90,7 @@ async function parseRoom(body, partial) {
   }
   if (body.description !== undefined) out.description = String(body.description);
   if (body.is_active !== undefined) out.is_active = body.is_active ? 1 : 0;
+  if (body.requires_approval !== undefined) out.requires_approval = body.requires_approval ? 1 : 0;
   if (body.equipment_ids !== undefined) {
     if (!Array.isArray(body.equipment_ids) || !body.equipment_ids.every(Number.isInteger)) {
       return { error: 'equipment_ids doit être un tableau d\'entiers' };
@@ -124,7 +126,7 @@ router.get('/:id', requireAuth, async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     const room = Number.isInteger(id)
-      ? await get('SELECT id, name, capacity, building, floor, description, is_active FROM rooms WHERE id = ?', [id])
+      ? await get('SELECT id, name, capacity, building, floor, description, is_active, requires_approval FROM rooms WHERE id = ?', [id])
       : null;
     if (!room || (room.is_active === 0 && req.user.role !== 'admin')) {
       return res.status(404).json({ error: 'Salle inexistante' });
@@ -134,8 +136,8 @@ router.get('/:id', requireAuth, async (req, res, next) => {
       return res.status(400).json({ error: 'Format de date invalide (AAAA-MM-JJ)' });
     }
     const planning = await all(
-      `SELECT id, heure_debut, heure_fin FROM bookings
-       WHERE room_id = ? AND date = ? ORDER BY heure_debut`,
+      `SELECT id, heure_debut, heure_fin, status FROM bookings
+       WHERE room_id = ? AND date = ? AND status IN ('pending', 'approved') ORDER BY heure_debut`,
       [id, date]
     );
     return res.status(200).json({ ...room, equipments: await equipmentsOf(id), date, planning });
@@ -153,8 +155,16 @@ router.post('/', requireAuth, requireRole('admin'), async (req, res, next) => {
       return res.status(409).json({ error: 'Une salle porte déjà ce nom' });
     }
     const r = await run(
-      'INSERT INTO rooms (name, capacity, building, floor, description) VALUES (?, ?, ?, ?, ?) RETURNING id',
-      [value.name, value.capacity, value.building ?? 'Principal', value.floor ?? null, value.description ?? '']
+      `INSERT INTO rooms (name, capacity, building, floor, description, requires_approval)
+       VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
+      [
+        value.name,
+        value.capacity,
+        value.building ?? 'Principal',
+        value.floor ?? null,
+        value.description ?? '',
+        value.requires_approval ?? 0,
+      ]
     );
     if (value.equipment_ids) await setEquipments(r.lastInsertRowid, value.equipment_ids);
     const room = await get('SELECT * FROM rooms WHERE id = ?', [r.lastInsertRowid]);
