@@ -10,6 +10,16 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  async function cancel(id: number) {
+    if (!window.confirm('Annuler cette réservation ?')) return;
+    try {
+      await api.delete(`/bookings/${id}`);
+      setBookings((prev) => prev.filter((b) => b.id !== id));
+    } catch {
+      setError("Impossible d'annuler cette réservation");
+    }
+  }
+
   useEffect(() => {
     api
       .get<Booking[]>('/bookings')
@@ -46,6 +56,7 @@ export default function DashboardPage() {
                   <th className="px-4 py-3 font-medium">Date</th>
                   <th className="px-4 py-3 font-medium">Début</th>
                   <th className="px-4 py-3 font-medium">Fin</th>
+                  <th className="px-4 py-3 font-medium"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -55,6 +66,14 @@ export default function DashboardPage() {
                     <td className="px-4 py-3 text-slate-600">{b.date}</td>
                     <td className="px-4 py-3 text-slate-600">{b.heure_debut}</td>
                     <td className="px-4 py-3 text-slate-600">{b.heure_fin}</td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        onClick={() => cancel(b.id)}
+                        className="rounded-md border border-red-200 px-3 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
+                      >
+                        Annuler
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

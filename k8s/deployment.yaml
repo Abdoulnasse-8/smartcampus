@@ -1,0 +1,92 @@
+#kubernetes orgonize resources into different api groups 
+#for deployment it uses apps api group and the stable version
+#used by kubernetes is v1 
+# apiVersion: API_GROUP / API_VERSION
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: smartcampus
+
+spec:
+  # 2 réplicas : l'état est dans PostgreSQL (postgres.yaml), pas dans le pod.
+  # Avec SQLite chaque pod aurait SA base -> données incohérentes entre réplicas.
+  replicas: 2
+
+  selector:
+    matchLabels:
+      app: smartcampus
+
+  template:
+    metadata:
+      labels:
+        app: smartcampus
+
+    spec:
+      # L'API ne démarre qu'une fois PostgreSQL prêt (sinon ECONNREFUSED -> CrashLoopBackOff)
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:16-alpine
+          command:
+            - sh
+            - -c
+            - until pg_isready -h postgres -p 5432 -U smartcampus; do echo "attente de postgres..."; sleep 2; done
+      containers:
+        - name: smartcampus
+          image: smartcampus:1.0   # même tag que compose.yaml / Jenkins
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DB_DRIVER
+              value: postgres
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: smartcampus-secrets
+                  key: POSTGRES_PASSWORD
+            # $(VAR) : Kubernetes substitue la variable définie juste au-dessus
+            - name: DATABASE_URL
+              value: postgres://smartcampus:$(POSTGRES_PASSWORD)@postgres:5432/smartcampus
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: smartcampus-secrets
+                  key: JWT_SECRET
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          volumeMounts :
+            - name: smartcampus-vm
+              mountPath: /smartcampus/configfile
+              readOnly: true 
+            - name: secret-vm
+              mountPath: /smartcampus/secrets
+              readOnly: true 
+          startupProbe: #check wehter the container starts
+          #While Startup Probe hasn't succeeded, Liveness and Readiness probes are not executed.
+            httpGet:
+              path: /api/health
+              port: 8080
+            failureThreshold: 30 #30 consecutive failures before considering startup unsuccessful
+            periodSeconds: 10  #time to perform each probe ,check -> fail -> wait 10(seconds) -> check (30 times)
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 8080
+            periodSeconds: 10 #time to perform the probe 
+            timeoutSeconds: 3 #If the application doesn't respond within 3 seconds, the probe fails.
+            failureThreshold: 3 #restart the pod 3 times 
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 8080
+            periodSeconds: 10 #time to perform the probe , if it fails it delete the pod and redirect the traffic 
+      #independent volumes from containers 
+      volumes:
+        - name : smartcampus-vm
+          configMap:
+            name: smartcampus-cm
+        - name : secret-vm
+          secret:
+            secretName: login-secret
