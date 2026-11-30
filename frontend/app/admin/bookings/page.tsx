@@ -1,26 +1,32 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Navbar from '@/components/Navbar';
+import AppShell from '@/components/AppShell';
+import Icon from '@/components/Icon';
+import { useToast } from '@/components/Providers';
 import StatusBadge from '@/components/StatusBadge';
 import { api, currentUser, errorMessage } from '@/lib/api';
+import { roomGradient } from '@/lib/design';
 import type { Booking } from '@/lib/types';
 
+const TABS = [
+  { v: 'pending', l: 'En attente' }, { v: 'approved', l: 'Validées' },
+  { v: 'rejected', l: 'Refusées' }, { v: 'cancelled', l: 'Annulées' },
+];
+
 export default function AdminBookingsPage() {
+  const toast = useToast();
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [status, setStatus] = useState('pending');
-  const [bookings, setBookings] = useState<Booking[]>([]);
-  const [error, setError] = useState('');
+  const [bookings, setBookings] = useState<Booking[] | null>(null);
 
   const load = useCallback(async () => {
+    setBookings(null);
     try {
       const { data } = await api.get<Booking[]>('/bookings', { params: { all: 1, status, limit: 100 } });
       setBookings(data);
-      setError('');
-    } catch (err) {
-      setError(errorMessage(err, 'Chargement impossible'));
-    }
-  }, [status]);
+    } catch (err) { setBookings([]); toast.push('error', errorMessage(err, 'Chargement impossible')); }
+  }, [status, toast]);
 
   useEffect(() => {
     const ok = currentUser()?.role === 'admin';
@@ -31,72 +37,52 @@ export default function AdminBookingsPage() {
   async function decide(id: number, decision: 'approved' | 'rejected') {
     try {
       await api.patch(`/bookings/${id}/status`, { status: decision });
-      await load();
-    } catch (err) {
-      setError(errorMessage(err, 'Action impossible'));
-    }
+      toast.push('success', decision === 'approved' ? 'Réservation validée' : 'Réservation refusée');
+      load();
+    } catch (err) { toast.push('error', errorMessage(err, 'Action impossible')); }
   }
 
   if (allowed === false) {
-    return (
-      <>
-        <Navbar />
-        <main className="mx-auto max-w-5xl px-4 py-8 text-sm text-red-600">Accès réservé aux administrateurs.</main>
-      </>
-    );
+    return <AppShell title="Accès refusé"><p className="card p-8 text-center text-sm text-rose-600">Cette page est réservée aux administrateurs.</p></AppShell>;
   }
 
   return (
-    <>
-      <Navbar />
-      <main className="mx-auto max-w-5xl px-4 py-8">
-        <h1 className="text-xl font-bold text-slate-900">Validation des réservations</h1>
-        <select value={status} onChange={(e) => setStatus(e.target.value)}
-          className="mt-3 rounded-md border border-slate-300 px-2 py-1.5 text-sm">
-          <option value="pending">En attente</option>
-          <option value="approved">Validées</option>
-          <option value="rejected">Refusées</option>
-          <option value="cancelled">Annulées</option>
-        </select>
-        {error && <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
-
-        <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white">
+    <AppShell title="Validation des réservations" subtitle="Validez ou refusez les demandes sur les salles sensibles">
+      <div className="surface-2 mb-4 inline-flex rounded-xl p-1">
+        {TABS.map((t) => (
+          <button key={t.v} onClick={() => setStatus(t.v)} className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${status === t.v ? 'bg-[var(--surface)] shadow' : 'muted'}`}>{t.l}</button>
+        ))}
+      </div>
+      <div className="card animate-fade-up overflow-x-auto p-0">
+        {bookings === null ? (
+          <div className="space-y-2 p-4">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-12" />)}</div>
+        ) : bookings.length === 0 ? (
+          <div className="muted p-12 text-center text-sm"><Icon name="check" size={30} className="mx-auto mb-3 opacity-50" />Rien à traiter ici.</div>
+        ) : (
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-100 text-slate-600">
-              <tr>
-                <th className="px-4 py-3 font-medium">Utilisateur</th>
-                <th className="px-4 py-3 font-medium">Salle</th>
-                <th className="px-4 py-3 font-medium">Créneau</th>
-                <th className="px-4 py-3 font-medium">Motif</th>
-                <th className="px-4 py-3 font-medium">Statut</th>
-                <th className="px-4 py-3" />
-              </tr>
+            <thead className="muted text-xs uppercase tracking-wider">
+              <tr><th className="px-4 py-3 font-semibold">Utilisateur</th><th className="px-4 py-3 font-semibold">Salle</th><th className="px-4 py-3 font-semibold">Créneau</th><th className="px-4 py-3 font-semibold">Motif</th><th className="px-4 py-3 font-semibold">Statut</th><th /></tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {bookings.length === 0 && (
-                <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-500">Rien à afficher.</td></tr>
-              )}
+            <tbody>
               {bookings.map((b) => (
-                <tr key={b.id}>
-                  <td className="px-4 py-3 text-slate-600">{b.user_email}</td>
-                  <td className="px-4 py-3 font-medium text-slate-900">{b.room_name}</td>
-                  <td className="px-4 py-3 text-slate-600">{b.date} {b.heure_debut}–{b.heure_fin}</td>
-                  <td className="px-4 py-3 text-slate-600">{b.purpose || '—'}</td>
+                <tr key={b.id} className="hairline border-t transition hover:bg-[var(--surface-2)]">
+                  <td className="muted px-4 py-3">{b.user_email}</td>
+                  <td className="px-4 py-3"><span className="flex items-center gap-2.5 font-bold"><span className="h-6 w-1.5 rounded-full" style={{ background: roomGradient(b.room_name) }} />{b.room_name}</span></td>
+                  <td className="px-4 py-3 tabular-nums">{b.date} · {b.heure_debut}–{b.heure_fin}</td>
+                  <td className="muted px-4 py-3">{b.purpose || '—'}</td>
                   <td className="px-4 py-3"><StatusBadge status={b.status} /></td>
-                  <td className="space-x-2 px-4 py-3 text-right">
-                    {b.status === 'pending' && (
-                      <>
-                        <button onClick={() => decide(b.id, 'approved')} className="rounded-md bg-green-600 px-3 py-1 text-xs font-medium text-white">Valider</button>
-                        <button onClick={() => decide(b.id, 'rejected')} className="rounded-md border border-red-200 px-3 py-1 text-xs font-medium text-red-600">Refuser</button>
-                      </>
-                    )}
+                  <td className="space-x-2 whitespace-nowrap px-4 py-3 text-right">
+                    {b.status === 'pending' && (<>
+                      <button onClick={() => decide(b.id, 'approved')} className="btn btn-sm btn-primary"><Icon name="check" size={13} /> Valider</button>
+                      <button onClick={() => decide(b.id, 'rejected')} className="btn btn-sm btn-danger">Refuser</button>
+                    </>)}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
-      </main>
-    </>
+        )}
+      </div>
+    </AppShell>
   );
 }

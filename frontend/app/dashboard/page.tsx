@@ -1,183 +1,255 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import Navbar from '@/components/Navbar';
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import AppShell from '@/components/AppShell';
+import CountUp from '@/components/CountUp';
+import Icon, { IconName } from '@/components/Icon';
+import { useToast } from '@/components/Providers';
 import StatusBadge from '@/components/StatusBadge';
-import { api, errorMessage } from '@/lib/api';
+import { api, currentUser, errorMessage } from '@/lib/api';
+import { fmtDateLong, isoDate, roomGradient } from '@/lib/design';
 import type { Booking, BookingStatus } from '@/lib/types';
 
-const PAGE_SIZE = 10;
-const field = 'rounded-md border border-slate-300 px-2 py-1.5 text-sm';
+const PAGE_SIZE = 8;
+
+function greeting(): string {
+  const h = new Date().getHours();
+  return h < 6 ? 'Bonne nuit' : h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir';
+}
+
+function countdown(b: Booking): string {
+  const ms = new Date(`${b.date}T${b.heure_debut}:00`).getTime() - Date.now();
+  if (ms <= 0) return 'en cours';
+  const min = Math.round(ms / 60000);
+  if (min < 60) return `dans ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `dans ${h} h ${String(min % 60).padStart(2, '0')}`;
+  const d = Math.floor(h / 24);
+  return `dans ${d} jour${d > 1 ? 's' : ''}`;
+}
 
 export default function DashboardPage() {
-  const [bookings, setBookings] = useState<Booking[]>([]);
+  const toast = useToast();
+  const [name, setName] = useState('');
+  const [all, setAll] = useState<Booking[] | null>(null);
+  const [rows, setRows] = useState<Booking[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState({ status: '', from: '', to: '' });
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [editing, setEditing] = useState<Booking | null>(null);
   const [draft, setDraft] = useState({ date: '', heure_debut: '', heure_fin: '', purpose: '' });
 
-  const load = useCallback(async () => {
+  useEffect(() => setName((currentUser()?.name ?? '').split(' ')[0]), []);
+
+  const loadAll = useCallback(async () => {
+    try {
+      const { data } = await api.get<Booking[]>('/bookings', { params: { limit: 100 } });
+      setAll(data);
+    } catch { setAll([]); }
+  }, []);
+
+  const loadPage = useCallback(async () => {
     setLoading(true);
     try {
       const params: Record<string, string | number> = { page, limit: PAGE_SIZE };
-      if (filters.status) params.status = filters.status;
-      if (filters.from) params.from = filters.from;
-      if (filters.to) params.to = filters.to;
+      (['status', 'from', 'to'] as const).forEach((k) => { if (filters[k]) params[k] = filters[k]; });
       const res = await api.get<Booking[]>('/bookings', { params });
-      setBookings(res.data);
+      setRows(res.data);
       setTotal(Number(res.headers['x-total-count'] ?? res.data.length));
-      setError('');
     } catch {
-      setError('Impossible de charger vos réservations');
-    } finally {
-      setLoading(false);
-    }
-  }, [page, filters]);
+      toast.push('error', 'Impossible de charger vos réservations');
+    } finally { setLoading(false); }
+  }, [page, filters, toast]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useEffect(() => { loadAll(); }, [loadAll]);
+  useEffect(() => { loadPage(); }, [loadPage]);
+
+  const reload = () => { loadAll(); loadPage(); };
+
+  const today = isoDate(new Date());
+  const month = today.slice(0, 7);
+  const stats = useMemo(() => {
+    const list = all ?? [];
+    const active = list.filter((b) => b.status === 'approved' || b.status === 'pending');
+    const upcoming = active.filter((b) => `${b.date}T${b.heure_fin}` >= `${today}T${new Date().toTimeString().slice(0, 5)}`)
+      .sort((a, b) => `${a.date}T${a.heure_debut}`.localeCompare(`${b.date}T${b.heure_debut}`));
+    return {
+      upcoming: upcoming.length,
+      next: upcoming[0],
+      pending: list.filter((b) => b.status === 'pending').length,
+      month: list.filter((b) => b.date.startsWith(month) && (b.status === 'approved' || b.status === 'pending')).length,
+      cancelled: list.filter((b) => b.status === 'cancelled').length,
+    };
+  }, [all, month, today]);
+
+  const heat = useMemo(() => {
+    const [y, m] = month.split('-').map(Number);
+    const days = new Date(y, m, 0).getDate();
+    const offset = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+    const count: Record<string, number> = {};
+    (all ?? []).filter((b) => b.status === 'approved' || b.status === 'pending').forEach((b) => { count[b.date] = (count[b.date] ?? 0) + 1; });
+    return { days, offset, count };
+  }, [all, month]);
 
   async function cancel(id: number) {
     if (!window.confirm('Annuler cette réservation ?')) return;
-    try {
-      await api.delete(`/bookings/${id}`);
-      await load();
-    } catch (err) {
-      setError(errorMessage(err, "Impossible d'annuler cette réservation"));
-    }
+    try { await api.delete(`/bookings/${id}`); toast.push('success', 'Réservation annulée, le créneau est libéré'); reload(); }
+    catch (err) { toast.push('error', errorMessage(err, "Impossible d'annuler")); }
   }
-
-  function startEdit(b: Booking) {
-    setEditing(b);
-    setDraft({ date: b.date, heure_debut: b.heure_debut, heure_fin: b.heure_fin, purpose: b.purpose ?? '' });
-  }
-
   async function saveEdit() {
     if (!editing) return;
-    try {
-      await api.put(`/bookings/${editing.id}`, draft);
-      setEditing(null);
-      await load();
-    } catch (err) {
-      setError(errorMessage(err, 'Modification impossible'));
-    }
+    try { await api.put(`/bookings/${editing.id}`, draft); setEditing(null); toast.push('success', 'Réservation modifiée'); reload(); }
+    catch (err) { toast.push('error', errorMessage(err, 'Modification impossible')); }
   }
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const canAct = (s: BookingStatus) => s === 'pending' || s === 'approved';
+  const cards: { label: string; value: number; icon: IconName; tone: string }[] = [
+    { label: 'À venir', value: stats.upcoming, icon: 'calendar', tone: 'from-brand-500 to-violet-500' },
+    { label: 'En attente', value: stats.pending, icon: 'clock', tone: 'from-amber-500 to-orange-500' },
+    { label: 'Ce mois-ci', value: stats.month, icon: 'sparkles', tone: 'from-emerald-500 to-teal-500' },
+    { label: 'Annulées', value: stats.cancelled, icon: 'x', tone: 'from-slate-500 to-slate-600' },
+  ];
 
   return (
-    <>
-      <Navbar />
-      <main className="mx-auto max-w-5xl px-4 py-8">
-        <h1 className="text-xl font-bold text-slate-900">Historique de mes réservations</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          {total} réservation{total > 1 ? 's' : ''}
-        </p>
+    <AppShell
+      title={`${greeting()}${name ? `, ${name}` : ''} 👋`}
+      subtitle="Voici un aperçu de vos réservations"
+      actions={<Link href="/rooms" className="btn btn-primary"><Icon name="plus" size={16} /> Nouvelle réservation</Link>}
+    >
+      {/* Statistiques */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {cards.map((c, i) => (
+          <div key={c.label} className="card card-hover animate-fade-up p-4" style={{ animationDelay: `${i * 70}ms` }}>
+            <span className={`grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br text-white shadow-lg ${c.tone}`}><Icon name={c.icon} size={18} /></span>
+            <p className="mt-3 text-3xl font-black tabular-nums">{all ? <CountUp value={c.value} /> : <span className="skeleton inline-block h-8 w-10 align-middle" />}</p>
+            <p className="muted text-xs font-medium">{c.label}</p>
+          </div>
+        ))}
+      </div>
 
-        <div className="mt-4 flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white p-3">
-          <label className="text-xs text-slate-500">
-            Statut
-            <select className={`${field} mt-1 block`} value={filters.status}
-              onChange={(e) => { setPage(1); setFilters({ ...filters, status: e.target.value }); }}>
-              <option value="">Tous</option>
-              <option value="pending">En attente</option>
-              <option value="approved">Validées</option>
-              <option value="rejected">Refusées</option>
-              <option value="cancelled">Annulées</option>
-            </select>
-          </label>
-          <label className="text-xs text-slate-500">
-            Du
-            <input type="date" className={`${field} mt-1 block`} value={filters.from}
-              onChange={(e) => { setPage(1); setFilters({ ...filters, from: e.target.value }); }} />
-          </label>
-          <label className="text-xs text-slate-500">
-            Au
-            <input type="date" className={`${field} mt-1 block`} value={filters.to}
-              onChange={(e) => { setPage(1); setFilters({ ...filters, to: e.target.value }); }} />
-          </label>
+      <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_20rem]">
+        {/* Prochaine réservation */}
+        <div className="card animate-fade-up relative overflow-hidden p-0 [animation-delay:200ms]">
+          {stats.next ? (
+            <div className="flex h-full flex-col justify-between p-6 text-white" style={{ background: roomGradient(stats.next.room_name) }}>
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_90%_-10%,rgba(255,255,255,0.4),transparent_55%)]" />
+              <p className="relative text-xs font-bold uppercase tracking-widest text-white/75">Prochaine réservation</p>
+              <div className="relative mt-4">
+                <p className="text-4xl font-black tracking-tight">{stats.next.room_name}</p>
+                <p className="mt-1 text-base capitalize text-white/90">{fmtDateLong(stats.next.date)} · {stats.next.heure_debut}–{stats.next.heure_fin}</p>
+                {stats.next.purpose && <p className="mt-1 text-sm text-white/75">{stats.next.purpose}</p>}
+              </div>
+              <span className="relative mt-5 inline-flex w-fit items-center gap-2 rounded-full bg-black/25 px-4 py-2 text-sm font-bold backdrop-blur">
+                <Icon name="clock" size={15} /> {countdown(stats.next)}
+              </span>
+            </div>
+          ) : (
+            <div className="grid h-full min-h-48 place-items-center p-6 text-center">
+              <div>
+                <Icon name="calendar" size={34} className="muted mx-auto mb-3 opacity-60" />
+                <p className="font-semibold">{all ? 'Aucune réservation à venir' : 'Chargement…'}</p>
+                <p className="muted mt-1 text-sm">Réservez une salle en quelques secondes.</p>
+                <Link href="/rooms" className="btn btn-primary btn-sm mt-4">Trouver une salle</Link>
+              </div>
+            </div>
+          )}
         </div>
 
-        {loading && <p className="mt-6 text-sm text-slate-500">Chargement…</p>}
-        {error && <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
-
-        {!loading && bookings.length === 0 && (
-          <div className="mt-6 rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-            Aucune réservation ne correspond.
+        {/* Carte de chaleur du mois */}
+        <div className="card animate-fade-up p-5 [animation-delay:260ms]">
+          <p className="mb-3 text-sm font-bold capitalize">{new Date().toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</p>
+          <div className="muted mb-1 grid grid-cols-7 gap-1 text-center text-[10px] font-semibold">{['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, i) => <span key={i}>{d}</span>)}</div>
+          <div className="grid grid-cols-7 gap-1">
+            {Array.from({ length: heat.offset }).map((_, i) => <span key={`o${i}`} />)}
+            {Array.from({ length: heat.days }, (_, i) => {
+              const day = `${month}-${String(i + 1).padStart(2, '0')}`;
+              const n = heat.count[day] ?? 0;
+              return (
+                <span key={day} title={n ? `${n} réservation${n > 1 ? 's' : ''}` : ''}
+                  className={`grid aspect-square place-items-center rounded-md text-[10px] font-semibold tabular-nums ${
+                    n >= 2 ? 'bg-brand-600 text-white' : n === 1 ? 'bg-brand-400 text-white' : 'surface-2'
+                  } ${day === today ? 'ring-2 ring-fuchsia-500' : ''}`}>
+                  {i + 1}
+                </span>
+              );
+            })}
           </div>
-        )}
+        </div>
+      </div>
 
-        {bookings.length > 0 && (
-          <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      {/* Historique */}
+      <section className="card animate-fade-up mt-5 p-0 [animation-delay:320ms]">
+        <div className="hairline flex flex-wrap items-end justify-between gap-3 border-b p-4">
+          <div>
+            <h2 className="text-lg font-extrabold">Historique</h2>
+            <p className="muted text-xs">{total} réservation{total > 1 ? 's' : ''}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <select className="input !w-auto" value={filters.status} onChange={(e) => { setPage(1); setFilters({ ...filters, status: e.target.value }); }}>
+              <option value="">Tous les statuts</option>
+              <option value="pending">En attente</option><option value="approved">Validées</option>
+              <option value="rejected">Refusées</option><option value="cancelled">Annulées</option>
+            </select>
+            <input type="date" className="input !w-auto" value={filters.from} onChange={(e) => { setPage(1); setFilters({ ...filters, from: e.target.value }); }} aria-label="Du" />
+            <input type="date" className="input !w-auto" value={filters.to} onChange={(e) => { setPage(1); setFilters({ ...filters, to: e.target.value }); }} aria-label="Au" />
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="space-y-2 p-4">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-12" />)}</div>
+        ) : rows.length === 0 ? (
+          <p className="muted p-10 text-center text-sm">Aucune réservation ne correspond à ces filtres.</p>
+        ) : (
+          <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-100 text-slate-600">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Salle</th>
-                  <th className="px-4 py-3 font-medium">Date</th>
-                  <th className="px-4 py-3 font-medium">Horaire</th>
-                  <th className="px-4 py-3 font-medium">Motif</th>
-                  <th className="px-4 py-3 font-medium">Statut</th>
-                  <th className="px-4 py-3" />
-                </tr>
+              <thead className="muted text-xs uppercase tracking-wider">
+                <tr><th className="px-4 py-3 font-semibold">Salle</th><th className="px-4 py-3 font-semibold">Date</th><th className="px-4 py-3 font-semibold">Horaire</th><th className="hidden px-4 py-3 font-semibold md:table-cell">Motif</th><th className="px-4 py-3 font-semibold">Statut</th><th /></tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {bookings.map((b) =>
-                  editing?.id === b.id ? (
-                    <tr key={b.id} className="bg-indigo-50/40">
-                      <td className="px-4 py-3 font-medium text-slate-900">{b.room_name}</td>
-                      <td className="px-2 py-2">
-                        <input type="date" className={field} value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} />
-                      </td>
-                      <td className="px-2 py-2">
-                        <input type="time" className={field} value={draft.heure_debut} onChange={(e) => setDraft({ ...draft, heure_debut: e.target.value })} />
-                        {' – '}
-                        <input type="time" className={field} value={draft.heure_fin} onChange={(e) => setDraft({ ...draft, heure_fin: e.target.value })} />
-                      </td>
-                      <td className="px-2 py-2">
-                        <input className={field} value={draft.purpose} maxLength={200} onChange={(e) => setDraft({ ...draft, purpose: e.target.value })} />
-                      </td>
-                      <td />
-                      <td className="space-x-2 px-4 py-3 text-right">
-                        <button onClick={saveEdit} className="rounded-md bg-indigo-600 px-3 py-1 text-xs font-medium text-white">Enregistrer</button>
-                        <button onClick={() => setEditing(null)} className="rounded-md border border-slate-300 px-3 py-1 text-xs">Annuler</button>
-                      </td>
-                    </tr>
-                  ) : (
-                    <tr key={b.id}>
-                      <td className="px-4 py-3 font-medium text-slate-900">{b.room_name}</td>
-                      <td className="px-4 py-3 text-slate-600">{b.date}</td>
-                      <td className="px-4 py-3 text-slate-600">{b.heure_debut} – {b.heure_fin}</td>
-                      <td className="px-4 py-3 text-slate-600">{b.purpose || '—'}</td>
-                      <td className="px-4 py-3"><StatusBadge status={b.status} /></td>
-                      <td className="space-x-2 px-4 py-3 text-right">
-                        {canAct(b.status) && (
-                          <>
-                            <button onClick={() => startEdit(b)} className="rounded-md border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">Modifier</button>
-                            <button onClick={() => cancel(b.id)} className="rounded-md border border-red-200 px-3 py-1 text-xs font-medium text-red-600 hover:bg-red-50">Annuler</button>
-                          </>
-                        )}
-                      </td>
-                    </tr>
-                  )
-                )}
+              <tbody>
+                {rows.map((b) => editing?.id === b.id ? (
+                  <tr key={b.id} className="hairline border-t bg-brand-500/5">
+                    <td className="px-4 py-3 font-bold">{b.room_name}</td>
+                    <td className="px-2 py-2"><input type="date" className="input" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} /></td>
+                    <td className="px-2 py-2"><div className="flex gap-1">
+                      <input type="time" className="input" value={draft.heure_debut} onChange={(e) => setDraft({ ...draft, heure_debut: e.target.value })} />
+                      <input type="time" className="input" value={draft.heure_fin} onChange={(e) => setDraft({ ...draft, heure_fin: e.target.value })} /></div></td>
+                    <td className="hidden px-2 py-2 md:table-cell"><input className="input" maxLength={200} value={draft.purpose} onChange={(e) => setDraft({ ...draft, purpose: e.target.value })} /></td>
+                    <td />
+                    <td className="space-x-2 whitespace-nowrap px-4 py-3 text-right">
+                      <button onClick={saveEdit} className="btn btn-primary btn-sm">Enregistrer</button>
+                      <button onClick={() => setEditing(null)} className="btn btn-sm">Annuler</button>
+                    </td>
+                  </tr>
+                ) : (
+                  <tr key={b.id} className="hairline border-t transition hover:bg-[var(--surface-2)]">
+                    <td className="px-4 py-3"><span className="flex items-center gap-2.5 font-bold"><span className="h-6 w-1.5 rounded-full" style={{ background: roomGradient(b.room_name) }} />{b.room_name}</span></td>
+                    <td className="px-4 py-3 tabular-nums">{b.date}</td>
+                    <td className="px-4 py-3 tabular-nums">{b.heure_debut} – {b.heure_fin}</td>
+                    <td className="muted hidden max-w-48 truncate px-4 py-3 md:table-cell">{b.purpose || '—'}</td>
+                    <td className="px-4 py-3"><StatusBadge status={b.status as BookingStatus} /></td>
+                    <td className="space-x-2 whitespace-nowrap px-4 py-3 text-right">
+                      {(b.status === 'pending' || b.status === 'approved') && (<>
+                        <button className="btn btn-sm" onClick={() => { setEditing(b); setDraft({ date: b.date, heure_debut: b.heure_debut, heure_fin: b.heure_fin, purpose: b.purpose ?? '' }); }}><Icon name="pencil" size={13} /> Modifier</button>
+                        <button className="btn btn-sm btn-danger" onClick={() => cancel(b.id)}>Annuler</button>
+                      </>)}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
         )}
 
         {pages > 1 && (
-          <div className="mt-4 flex items-center justify-between text-sm text-slate-600">
-            <button disabled={page <= 1} onClick={() => setPage(page - 1)} className="rounded-md border border-slate-300 px-3 py-1.5 disabled:opacity-40">Précédent</button>
-            <span>Page {page} / {pages}</span>
-            <button disabled={page >= pages} onClick={() => setPage(page + 1)} className="rounded-md border border-slate-300 px-3 py-1.5 disabled:opacity-40">Suivant</button>
+          <div className="hairline flex items-center justify-between border-t p-3 text-sm">
+            <button disabled={page <= 1} onClick={() => setPage(page - 1)} className="btn btn-sm">← Précédent</button>
+            <span className="muted">Page {page} / {pages}</span>
+            <button disabled={page >= pages} onClick={() => setPage(page + 1)} className="btn btn-sm">Suivant →</button>
           </div>
         )}
-      </main>
-    </>
+      </section>
+    </AppShell>
   );
 }
