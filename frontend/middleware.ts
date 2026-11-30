@@ -14,5 +14,5 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/dashboard', '/rooms'],
+  matcher: ['/dashboard', '/rooms', '/profile', '/admin/:path*'],
 };
