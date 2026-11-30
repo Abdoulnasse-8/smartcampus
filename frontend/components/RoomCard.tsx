@@ -11,7 +11,9 @@ export default function RoomCard({ room }: { room: Room }) {
           {room.capacity} places
         </span>
       </div>
-      <p className="mt-1 text-xs text-slate-500">Salle #{room.id}</p>
+      <p className="mt-1 text-xs text-slate-500">
+        {room.building ?? `Salle #${room.id}`}
+      </p>
     </div>
   );
 }

@@ -1,12 +1,19 @@
 pipeline {
     agent any
 
-    // Node.js 22 est installé dans ~/tools. On l'ajoute au PATH de l'agent
-    // (solution portable, sans dépendre d'un outil configuré dans Jenkins).
+    // Node.js 22 : si l'agent l'a installé dans ~/tools on l'ajoute au PATH ;
+    // sinon le dossier n'existe pas et le node du système est utilisé.
+    // (Plus de chemin /home/<utilisateur> écrit en dur.)
     environment {
-        PATH = "/home/abdoulnasser/tools/node-v22.12.0-linux-x64/bin:${env.PATH}"
+        PATH = "${env.HOME}/tools/node-v22.12.0-linux-x64/bin:${env.PATH}"
         CI = 'true'
         NEXT_TELEMETRY_DISABLED = '1'
+    }
+
+    // SC-41 : déclenchement par webhook GitHub (remplace le Poll SCM).
+    // Prérequis : plugin GitHub, webhook https://<jenkins>/github-webhook/
+    triggers {
+        githubPush()
     }
 
     options {
@@ -46,6 +53,18 @@ pipeline {
                     // (ex: expect(res.status).toBe(500)).
                     sh 'npm test'
                 }
+            }
+        }
+
+        // Images Docker : seulement si l'agent a Docker (sinon l'etape est ignoree).
+        // L'image API est construite depuis l'artefact smartcampus-build.tar.gz.
+        stage('Docker') {
+            when {
+                expression { sh(script: 'docker info > /dev/null 2>&1', returnStatus: true) == 0 }
+            }
+            steps {
+                sh 'docker build -f backend/Dockerfile -t smartcampus:1.0 -t smartcampus:${BUILD_NUMBER} .'
+                sh 'docker build -t smartcampus-front:v1 frontend'
             }
         }
     }
