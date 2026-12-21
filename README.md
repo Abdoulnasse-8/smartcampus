@@ -10,6 +10,7 @@ Plateforme universitaire de réservation de salles — MVP.
 ```
 smartcampus/
 ├── backend/
+│   ├── Dockerfile              # Image de l'API (multi-stage, non-root)
 │   ├── src/
 │   │   ├── app.js              # Application Express (routes + health)
 │   │   ├── server.js           # Point d'entrée (init DB + listen)
@@ -26,9 +27,12 @@ smartcampus/
 │   ├── lib/                    # api.ts (Axios + JWT), types.ts
 │   ├── middleware.ts           # Protection des routes (cookie token)
 │   └── next.config.mjs         # Rewrites /api -> backend
-├── Dockerfile                  # Image de l'API (multi-stage, non-root)
+├── k8s/                        # Deployment, Service, ConfigMap, Secret
+├── infra/
+│   ├── terraform/              # TP6 : module web Nginx appelé deux fois
+│   └── tp-ansible/             # TP7 : serveurs créés par Terraform, configurés par Ansible
 ├── .dockerignore
-├── compose.yaml                # API + PostgreSQL + volumes + healthchecks
+├── compose.yaml                # Frontend + API + PostgreSQL
 └── Jenkinsfile                 # Pipeline CI/CD
 ```
 
@@ -93,7 +97,7 @@ par Jenkins) et peut tourner seule (SQLite) ou avec PostgreSQL via Compose.
 tar --exclude=node_modules -czf smartcampus-build.tar.gz backend frontend
 
 # 2) Image
-docker build -t smartcampus:1.0 .
+docker build -f backend/Dockerfile -t smartcampus:1.0 .
 
 # 3a) Conteneur seul — SQLite persistée dans un volume
 docker run -d --name smartcampus -p 8080:8080 -v smartcampus-data:/data smartcampus:1.0
@@ -107,6 +111,60 @@ docker compose logs -f api
 Le driver de base est choisi par variables d'environnement : `DB_DRIVER=sqlite`
 (défaut) ou `DB_DRIVER=postgres` + `DATABASE_URL` (voir `backend/.env.example`).
 Dans Compose, l'API joint PostgreSQL par le **nom du service** (`postgres`).
+
+## Terraform (TP6)
+
+```bash
+cd infra/terraform
+terraform init
+terraform fmt -check -recursive
+terraform validate
+terraform plan -out=tfplan
+terraform apply tfplan
+terraform output
+terraform state list
+```
+
+Deux conteneurs Nginx, `smartcampus-dev-front` (http://localhost:8081) et
+`smartcampus-dev-demo` (http://localhost:8082), créés par le même module `modules/web`.
+Le socket Docker se change avec `-var="docker_host=..."`
+(par exemple `npipe:////.//pipe//docker_engine` sous Windows).
+
+Nettoyage : `terraform destroy`.
+
+## Ansible (TP7)
+
+Terraform crée deux serveurs Ubuntu vierges (`web1`, `web2`) joignables en SSH ;
+Ansible y installe Nginx, déploie la page d'accueil et le fichier de secrets.
+
+| Serveur | SSH  | HTTP                  |
+| ------- | ---- | --------------------- |
+| web1    | 2221 | http://localhost:8081 |
+| web2    | 2222 | http://localhost:8082 |
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/smartcampus_tp -N ""
+cp ~/.ssh/smartcampus_tp.pub infra/tp-ansible/terraform/noeud/cle.pub
+
+cd infra/tp-ansible/terraform
+terraform init
+terraform apply
+terraform output -raw inventaire > ../ansible/inventaire/hosts.ini
+
+cd ../ansible
+echo "mot-de-passe-vault" > .vault_pass && chmod 600 .vault_pass
+ansible all -m ping
+ansible-playbook site.yml
+```
+
+Le mot de passe de la base est chiffré dans `group_vars/web/vault.yml`
+(`ansible-vault view group_vars/web/vault.yml`). `.vault_pass` et `hosts.ini` ne sont
+pas versionnés. Les ports 8081/8082 sont les mêmes que ceux du TP6 : détruire l'un
+avant de lancer l'autre.
+
+Le pipeline `infra/tp-ansible/Jenkinsfile` enchaîne les deux étapes ; il attend les
+identifiants Jenkins `smartcampus-ssh` (clé SSH, compte `deploy`) et `vault-pass`
+(fichier secret).
 
 ## Déclenchement automatique
 

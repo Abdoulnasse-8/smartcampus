@@ -6,6 +6,7 @@
 
 services:
   frontend:
+    build: ./frontend
     image: smartcampus-front:v1
     container_name: smartcampus-frontend
     ports:
@@ -16,7 +17,9 @@ services:
       api:
         condition: service_healthy
   api:
-    build: .
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     image: smartcampus:1.0
     container_name: smartcampus
     ports:
