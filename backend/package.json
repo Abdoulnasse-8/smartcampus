@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "jest --forceExit --detectOpenHandles"
+    "test": "jest --forceExit --detectOpenHandles",
+    "test:ci": "jest --runInBand --coverage --json --outputFile=coverage/tests.json"
   },
   "keywords": [
     "smartcampus",
@@ -30,6 +31,16 @@
   },
   "jest": {
     "testEnvironment": "node",
+    "collectCoverageFrom": ["src/**/*.js"],
+    "coverageReporters": ["text-summary", "json-summary", "html"],
+    "coverageThreshold": {
+      "global": {
+        "branches": 70,
+        "functions": 70,
+        "lines": 70,
+        "statements": 70
+      }
+    },
     "testMatch": [
       "**/tests/**/*.test.js"
     ]
