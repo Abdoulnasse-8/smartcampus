@@ -18,6 +18,7 @@ const NAV: NavItem[] = [
   { href: '/profile', label: 'Profil', icon: 'user' },
 ];
 const ADMIN_NAV: NavItem[] = [
+  { href: '/admin/users', label: 'Utilisateurs', icon: 'users' },
   { href: '/admin/stats', label: 'Statistiques', icon: 'calendar' },
   { href: '/admin/rooms', label: 'Gérer les salles', icon: 'building' },
   { href: '/admin/bookings', label: 'Validation', icon: 'shield' },
