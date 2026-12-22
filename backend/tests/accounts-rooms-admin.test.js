@@ -24,6 +24,37 @@ afterAll(async () => {
   await close();
 });
 
+describe('Gestion des comptes (SC-32)', () => {
+  const edit = (token, id, body) => request(app).patch('/api/users/' + id).set(auth(token)).send(body);
+  test('liste privée sans mot de passe et protection des droits personnels', async () => {
+    await request(app).get('/api/users').set(auth(student)).expect(403);
+    const { body } = await request(app).get('/api/users').set(auth(admin)).expect(200);
+    expect(body.every(u => !('password' in u))).toBe(true);
+    const me = body.find(u => u.email === 'admin@smartcampus.com');
+    await edit(admin, me.id, { is_active: 0 }).expect(403);
+    await edit(student, me.id, { role: 'student' }).expect(403);
+    await edit(admin, 99999, { role: 'invalid' }).expect(400);
+    await edit(admin, 99999, { is_active: 1 }).expect(404);
+  });
+
+  test('désactivation immédiate, réactivation et changement de rôle', async () => {
+    const email = 'gestion@campus.com';
+    await request(app).post('/api/auth/register').send({ name: 'Gestion', email, password: 'password123' }).expect(201);
+    const token = await login(email);
+    const profile = t => request(app).get('/api/users/me').set(auth(t));
+    const { body: { id } } = await profile(token).expect(200);
+    await edit(admin, id, { is_active: 0 }).expect(200);
+    await profile(token).expect(401);
+    expect(await login(email)).toBeFalsy();
+    await edit(admin, id, { is_active: 1 }).expect(200);
+    const active = await login(email);
+    await profile(active).expect(200);
+    await edit(admin, id, { role: 'staff' }).expect(200);
+    await profile(active).expect(401);
+    expect((await profile(await login(email))).body.role).toBe('staff');
+  });
+});
+
 describe('POST /api/auth/register (SC-02)', () => {
   const valid = { name: 'Alice Martin', email: 'Alice@Campus.com', password: 'motdepasse1' };
 
