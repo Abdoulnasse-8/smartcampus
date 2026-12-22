@@ -41,6 +41,22 @@ afterAll(async () => {
   await close();
 });
 
+test('SC-31 : accès, mois bissextile, demandes et durée validée', async () => {
+  const path = '/api/stats/occupancy?month=2036-02';
+  await request(app).get(path).set(auth(student)).expect(403);
+  await request(app).get('/api/stats/occupancy?month=2036-13').set(auth(admin)).expect(400);
+  const { body } = await book(admin, slot(2, '2036-02-29')).expect(201);
+  await run("UPDATE bookings SET status = 'approved' WHERE id = ?", [body.id]);
+  await book(admin, slot(2, '2036-02-28')).expect(201);
+  await run("UPDATE bookings SET status = 'cancelled' WHERE date = ?", ['2036-02-28']);
+  const { body: stats } = await request(app).get(path).set(auth(admin)).expect(200);
+  expect(stats.daily).toHaveLength(29);
+  expect(stats.daily.slice(-2)).toEqual([1, 1]);
+  expect(stats.rooms[0]).toMatchObject({ id: 2, requests: 2 });
+  expect(stats.booked).toBe(60);
+  expect(stats.occupancy).toBeCloseTo(6000 / stats.available);
+});
+
 describe('Règles métier (SC-27)', () => {
   test('refuse hors horaires d\'ouverture (422)', async () => {
     expect((await book(student, slot(2, '2032-01-05', '06:00', '07:00'))).status).toBe(422);
