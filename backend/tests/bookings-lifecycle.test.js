@@ -57,6 +57,16 @@ test('SC-31 : accès, mois bissextile, demandes et durée validée', async () =>
   expect(stats.occupancy).toBeCloseTo(6000 / stats.available);
 });
 
+test('SC-33 : export CSV réservé aux administrateurs', async () => {
+  const path = '/api/bookings/export.csv';
+  await request(app).get(path).expect(401);
+  await request(app).get(path).set(auth(student)).expect(403);
+  await book(admin, slot(2, '2035-04-03', '09:00', '10:00', { purpose: '=1;"équipe"' })).expect(201);
+  const res = await request(app).get(path).set(auth(admin)).expect(200).expect('Content-Type', /text\/csv/);
+  expect(res.text).toContain(`"'=1;""équipe"""`);
+  expect(res.headers['content-disposition']).toContain('reservations.csv');
+});
+
 describe('Règles métier (SC-27)', () => {
   test('refuse hors horaires d\'ouverture (422)', async () => {
     expect((await book(student, slot(2, '2032-01-05', '06:00', '07:00'))).status).toBe(422);
