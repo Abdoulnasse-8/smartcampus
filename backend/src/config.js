@@ -7,6 +7,8 @@ const DB_DRIVER =
   (process.env.DATABASE_URL ? 'postgres' : 'sqlite');
 
 module.exports = {
+  RESEND_API_KEY: process.env.NODE_ENV === 'test' ? '' : process.env.RESEND_API_KEY,
+  MAIL_FROM: process.env.MAIL_FROM,
   PORT: process.env.PORT || 8080,
   JWT_SECRET: process.env.JWT_SECRET || 'smartcampus-dev-secret-change-me',
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '24h',

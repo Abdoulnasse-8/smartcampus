@@ -1,5 +1,6 @@
 const express = require('express');
 const config = require('../config');
+const { notifyBooking } = require('../services/bookingMail');
 const { all, get, run } = require('../db');
 const { requireAuth, requireRole } = require('../middleware/auth');
 
@@ -232,6 +233,7 @@ router.post('/', requireAuth, async (req, res, next) => {
       [req.user.id, room.id, date, heure_debut, heure_fin, purpose, status]
     );
     const booking = await get(`${SELECT_BOOKING} WHERE b.id = ?`, [result.lastInsertRowid]);
+    await notifyBooking(booking.id, status === 'pending' ? 'pending' : 'confirmed');
     return res.status(201).json(booking);
   } catch (err) {
     return sendError(err, res, next);
@@ -295,6 +297,7 @@ router.patch('/:id/status', requireAuth, requireRole('admin'), async (req, res, 
       return res.status(409).json({ error: `Réservation ${booking.status} : statut non modifiable` });
     }
     await run('UPDATE bookings SET status = ? WHERE id = ?', [status, id]);
+    if (booking.status !== status) await notifyBooking(id, status);
     return res.status(200).json(await get(`${SELECT_BOOKING} WHERE b.id = ?`, [id]));
   } catch (err) {
     return next(err);
@@ -315,6 +318,7 @@ router.delete('/:id', requireAuth, async (req, res, next) => {
       return res.status(409).json({ error: 'Réservation déjà annulée' });
     }
     await run("UPDATE bookings SET status = 'cancelled' WHERE id = ?", [id]);
+    await notifyBooking(id, 'cancelled');
     return res.status(200).json({ message: 'Réservation annulée', id });
   } catch (err) {
     return next(err);
