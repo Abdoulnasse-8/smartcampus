@@ -5,6 +5,30 @@ const { requireAuth, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
 
+function csvCell(value) {
+  let text = String(value ?? '');
+  // Empêcher le tableur d'interpréter une saisie comme une formule.
+  if (/^\s*[=+@-]/.test(text)) text = "'" + text;
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+
+router.get('/export.csv', requireAuth, requireRole('admin'), async (req, res, next) => {
+  try {
+    const rows = await all(
+      `SELECT b.id, u.email, r.name AS room, b.date, b.heure_debut, b.heure_fin, b.status, b.purpose
+       FROM bookings b JOIN users u ON u.id = b.user_id JOIN rooms r ON r.id = b.room_id
+       ORDER BY b.date, b.heure_debut, b.id`
+    );
+    const lines = ['ID;E-mail;Salle;Date;Début;Fin;Statut;Motif'];
+    for (const b of rows) {
+      lines.push([b.id, b.email, b.room, b.date, b.heure_debut, b.heure_fin, b.status, b.purpose]
+        .map(csvCell).join(';'));
+    }
+    res.set('Cache-Control', 'no-store').attachment('reservations.csv')
+      .type('text/csv').send('\uFEFF' + lines.join('\r\n') + '\r\n');
+  } catch (err) { next(err); }
+});
+
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{2}:\d{2}$/;
 const STATUSES = ['pending', 'approved', 'rejected', 'cancelled'];
