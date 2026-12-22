@@ -22,8 +22,14 @@ jobs:
           node-version-file: .nvmrc
       - run: npm ci
         working-directory: backend
-      - run: npm test -- --runInBand
+      - run: npm run test:ci
         working-directory: backend
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-tests-${{ matrix.os }}
+          path: backend/coverage/
+          if-no-files-found: error
       - run: npm ci
         working-directory: frontend
       - run: npm run build

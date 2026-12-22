@@ -41,7 +41,7 @@ pipeline {
                 }
                 // Artefact de la phase CI (analogue du .jar Maven), point
                 // d'entree du futur TP Docker.
-                sh 'tar --exclude=node_modules -czf smartcampus-build.tar.gz backend frontend'
+                sh 'tar --exclude=node_modules --exclude=backend/coverage --exclude=.env --exclude=".env.*" -czf smartcampus-build.tar.gz backend frontend'
             }
         }
 
@@ -51,7 +51,15 @@ pipeline {
                     // Pour simuler un echec CI volontaire, modifiez la ligne
                     // marquee [CI-FAIL] dans backend/tests/auth.test.js
                     // (ex: expect(res.status).toBe(500)).
-                    sh 'npm test'
+                    dir('coverage') {
+                        deleteDir()
+                    }
+                    sh 'npm run test:ci'
+                }
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'backend/coverage/**', allowEmptyArchive: true
                 }
             }
         }
