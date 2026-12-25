@@ -1,0 +1,88 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import AppShell from '@/components/AppShell';
+import Icon from '@/components/Icon';
+import { useToast } from '@/components/Providers';
+import StatusBadge from '@/components/StatusBadge';
+import { api, currentUser, errorMessage } from '@/lib/api';
+import { roomGradient } from '@/lib/design';
+import type { Booking } from '@/lib/types';
+
+const TABS = [
+  { v: 'pending', l: 'En attente' }, { v: 'approved', l: 'Validées' },
+  { v: 'rejected', l: 'Refusées' }, { v: 'cancelled', l: 'Annulées' },
+];
+
+export default function AdminBookingsPage() {
+  const toast = useToast();
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+  const [status, setStatus] = useState('pending');
+  const [bookings, setBookings] = useState<Booking[] | null>(null);
+
+  const load = useCallback(async () => {
+    setBookings(null);
+    try {
+      const { data } = await api.get<Booking[]>('/bookings', { params: { all: 1, status, limit: 100 } });
+      setBookings(data);
+    } catch (err) { setBookings([]); toast.push('error', errorMessage(err, 'Chargement impossible')); }
+  }, [status, toast]);
+
+  useEffect(() => {
+    const ok = currentUser()?.role === 'admin';
+    setAllowed(ok);
+    if (ok) load();
+  }, [load]);
+
+  async function decide(id: number, decision: 'approved' | 'rejected') {
+    try {
+      await api.patch(`/bookings/${id}/status`, { status: decision });
+      toast.push('success', decision === 'approved' ? 'Réservation validée' : 'Réservation refusée');
+      load();
+    } catch (err) { toast.push('error', errorMessage(err, 'Action impossible')); }
+  }
+
+  if (allowed === false) {
+    return <AppShell title="Accès refusé"><p className="card p-8 text-center text-sm text-rose-600">Cette page est réservée aux administrateurs.</p></AppShell>;
+  }
+
+  return (
+    <AppShell title="Validation des réservations" subtitle="Validez ou refusez les demandes sur les salles sensibles">
+      <div className="surface-2 mb-4 inline-flex rounded-xl p-1">
+        {TABS.map((t) => (
+          <button key={t.v} onClick={() => setStatus(t.v)} className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${status === t.v ? 'bg-[var(--surface)] shadow' : 'muted'}`}>{t.l}</button>
+        ))}
+      </div>
+      <div className="card animate-fade-up overflow-x-auto p-0">
+        {bookings === null ? (
+          <div className="space-y-2 p-4">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-12" />)}</div>
+        ) : bookings.length === 0 ? (
+          <div className="muted p-12 text-center text-sm"><Icon name="check" size={30} className="mx-auto mb-3 opacity-50" />Rien à traiter ici.</div>
+        ) : (
+          <table className="w-full text-left text-sm">
+            <thead className="muted text-xs uppercase tracking-wider">
+              <tr><th className="px-4 py-3 font-semibold">Utilisateur</th><th className="px-4 py-3 font-semibold">Salle</th><th className="px-4 py-3 font-semibold">Créneau</th><th className="px-4 py-3 font-semibold">Motif</th><th className="px-4 py-3 font-semibold">Statut</th><th /></tr>
+            </thead>
+            <tbody>
+              {bookings.map((b) => (
+                <tr key={b.id} className="hairline border-t transition hover:bg-[var(--surface-2)]">
+                  <td className="muted px-4 py-3">{b.user_email}</td>
+                  <td className="px-4 py-3"><span className="flex items-center gap-2.5 font-bold"><span className="h-6 w-1.5 rounded-full" style={{ background: roomGradient(b.room_name) }} />{b.room_name}</span></td>
+                  <td className="px-4 py-3 tabular-nums">{b.date} · {b.heure_debut}–{b.heure_fin}</td>
+                  <td className="muted px-4 py-3">{b.purpose || '—'}</td>
+                  <td className="px-4 py-3"><StatusBadge status={b.status} /></td>
+                  <td className="space-x-2 whitespace-nowrap px-4 py-3 text-right">
+                    {b.status === 'pending' && (<>
+                      <button onClick={() => decide(b.id, 'approved')} className="btn btn-sm btn-primary"><Icon name="check" size={13} /> Valider</button>
+                      <button onClick={() => decide(b.id, 'rejected')} className="btn btn-sm btn-danger">Refuser</button>
+                    </>)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </AppShell>
+  );
+}

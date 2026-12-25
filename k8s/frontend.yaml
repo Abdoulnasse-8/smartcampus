@@ -1,0 +1,43 @@
+# Frontend Next.js : appelle l'API via le Service « smartcampus » (DNS interne).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: smartcampus-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: smartcampus-frontend
+  template:
+    metadata:
+      labels:
+        app: smartcampus-frontend
+    spec:
+      containers:
+        - name: frontend
+          image: smartcampus-front:v1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+          env:
+            - name: API_URL
+              value: http://smartcampus:80
+          readinessProbe:
+            httpGet:
+              path: /login
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: smartcampus-frontend
+spec:
+  type: NodePort
+  selector:
+    app: smartcampus-frontend
+  ports:
+    - port: 3000
+      targetPort: 3000
+      nodePort: 30300   # http://localhost:30300 (Docker Desktop)

@@ -1,5 +1,34 @@
 # SmartCampus
 
+## Démarrage local sous Ubuntu et Windows
+
+Utilisez Node.js 22 dans les deux terminaux. Sous Ubuntu avec nvm,
+exécutez `nvm install` puis `nvm use` à la racine du dépôt.
+Vérifiez avec `node -v` et `npm -v`. Chaque système doit installer ses
+propres modules, car SQLite utilise un composant natif.
+
+Dans le premier terminal, depuis la racine du dépôt, lancez l’API avec SQLite.
+
+```sh
+cd backend
+npm ci
+npm test -- --runInBand
+npm run dev
+```
+
+Dans le deuxième terminal, depuis la racine, lancez le site.
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Vérifiez http://localhost:8080/api/health puis ouvrez http://localhost:3000.
+Si npm doit compiler SQLite sous Ubuntu et signale un compilateur ou Python
+manquant, installez les outils avec `sudo apt install build-essential python3`
+puis relancez `npm ci` dans le dossier backend.
+
 Plateforme universitaire de réservation de salles — MVP.
 
 - `backend/` : API REST **Node.js / Express / SQLite ou PostgreSQL** (JWT)
@@ -38,13 +67,27 @@ smartcampus/
 
 ## API REST
 
-| Méthode | Route             | Auth | Description                          |
-| ------- | ----------------- | ---- | ------------------------------------ |
-| GET     | `/api/health`     | Non  | État du service                      |
-| POST    | `/api/auth/login` | Non  | Connexion, renvoie un JWT            |
-| GET     | `/api/rooms`      | Oui  | Liste des salles                     |
-| GET     | `/api/bookings`   | Oui  | Réservations de l'utilisateur        |
-| POST    | `/api/bookings`   | Oui  | Réserve une salle (détection conflit)|
+| Méthode | Route                         | Auth  | Description                                                  |
+| ------- | ----------------------------- | ----- | ------------------------------------------------------------ |
+| GET     | `/api/health`                 | Non   | État du service                                              |
+| POST    | `/api/auth/login`             | Non   | Connexion, renvoie un JWT                                    |
+| POST    | `/api/auth/register`          | Non   | Inscription (rôle `student`)                                 |
+| GET/PUT | `/api/users/me`               | Oui   | Consulter / modifier son profil                              |
+| GET     | `/api/rooms`                  | Oui   | Salles actives (`?all=1` : admin, inclut les désactivées)    |
+| GET     | `/api/rooms/available`        | Oui   | Salles libres (`date`, `heure_debut`, `heure_fin`, `capacity`, `building`) |
+| GET     | `/api/rooms/:id`              | Oui   | Fiche : équipements + planning du jour (`?date=`)            |
+| POST/PUT/DELETE | `/api/rooms[/:id]`    | Admin | Gestion des salles (`requires_approval` = salle sensible)    |
+| GET/POST/DELETE | `/api/equipments[/:id]` | Oui / Admin | Équipements                                       |
+| GET     | `/api/bookings`               | Oui   | Historique paginé : `page`, `limit`, `status`, `from`, `to` (total dans `X-Total-Count`) ; `all=1` admin |
+| POST    | `/api/bookings`               | Oui   | Réserver (conflit 409, règles métier 422, `purpose`)         |
+| PUT     | `/api/bookings/:id`           | Oui   | Modifier date / horaire / motif (re-vérifie les conflits)    |
+| DELETE  | `/api/bookings/:id`           | Oui   | Annuler (statut `cancelled`, créneau libéré)                 |
+| PATCH   | `/api/bookings/:id/status`    | Admin | Valider (`approved`) ou refuser (`rejected`)                 |
+| GET     | `/api/bookings/calendar`      | Oui   | Planning d'une période (`from`, `to`, `room_id`)             |
+
+Règles métier (modifiables par variables d'environnement) : ouverture `BOOKING_OPEN=08:00` –
+`BOOKING_CLOSE=20:00`, durée max `BOOKING_MAX_HOURS=4`, quota `BOOKING_MAX_ACTIVE=5`
+réservations actives par étudiant. Statuts : `pending`, `approved`, `rejected`, `cancelled`.
 
 ## Démarrage
 
@@ -112,59 +155,7 @@ Le driver de base est choisi par variables d'environnement : `DB_DRIVER=sqlite`
 (défaut) ou `DB_DRIVER=postgres` + `DATABASE_URL` (voir `backend/.env.example`).
 Dans Compose, l'API joint PostgreSQL par le **nom du service** (`postgres`).
 
-## Terraform (TP6)
 
-```bash
-cd infra/terraform
-terraform init
-terraform fmt -check -recursive
-terraform validate
-terraform plan -out=tfplan
-terraform apply tfplan
-terraform output
-terraform state list
-```
-
-Deux conteneurs Nginx, `smartcampus-dev-front` (http://localhost:8081) et
-`smartcampus-dev-demo` (http://localhost:8082), créés par le même module `modules/web`.
-Le socket Docker se change avec `-var="docker_host=..."`
-(par exemple `npipe:////.//pipe//docker_engine` sous Windows).
-
-Nettoyage : `terraform destroy`.
-
-## Ansible (TP7)
-
-Terraform crée deux serveurs Ubuntu vierges (`web1`, `web2`) joignables en SSH ;
-Ansible y installe Nginx, déploie la page d'accueil et le fichier de secrets.
-
-| Serveur | SSH  | HTTP                  |
-| ------- | ---- | --------------------- |
-| web1    | 2221 | http://localhost:8081 |
-| web2    | 2222 | http://localhost:8082 |
-
-```bash
-ssh-keygen -t ed25519 -f ~/.ssh/smartcampus_tp -N ""
-cp ~/.ssh/smartcampus_tp.pub infra/tp-ansible/terraform/noeud/cle.pub
-
-cd infra/tp-ansible/terraform
-terraform init
-terraform apply
-terraform output -raw inventaire > ../ansible/inventaire/hosts.ini
-
-cd ../ansible
-echo "mot-de-passe-vault" > .vault_pass && chmod 600 .vault_pass
-ansible all -m ping
-ansible-playbook site.yml
-```
-
-Le mot de passe de la base est chiffré dans `group_vars/web/vault.yml`
-(`ansible-vault view group_vars/web/vault.yml`). `.vault_pass` et `hosts.ini` ne sont
-pas versionnés. Les ports 8081/8082 sont les mêmes que ceux du TP6 : détruire l'un
-avant de lancer l'autre.
-
-Le pipeline `infra/tp-ansible/Jenkinsfile` enchaîne les deux étapes ; il attend les
-identifiants Jenkins `smartcampus-ssh` (clé SSH, compte `deploy`) et `vault-pass`
-(fichier secret).
 
 ## Déclenchement automatique
 
@@ -173,51 +164,3 @@ Le job Jenkins `smartcampus-pipeline` est configuré avec un trigger **Poll SCM*
 pipeline dès qu'un nouveau commit apparaît sur `main`.
 
 Polling vérifié toutes les minutes (`* * * * *`).
-Testing GitHub Webhook with Jenkins
-Testing GitHub Webhook with Jenkins AFTER FIXING NGROK SHUTDOWN
-
-# REACT VS NEXT 
-# CLIENT SERVER RENDERING VS SERVER SIDE RENDERING 
-# CSR :
-      USER BROWSER
-             |
-             | HTTP Request
-             v
-       WEB SERVER
-             |
-             | Sends HTML + JS
-             v
-        USER BROWSER
-             |
-             | Executes JavaScript
-             v
-       React generates UI
-             |
-             v
-       DISPLAY DASHBOARD
-# SSR : Next js generate the html instead of the browser 
-      USER BROWSER
-                |
-                | GET /dashboard
-                v
-          NEXT.JS SERVER
-                |
-                | Executes React components
-                |
-                | Generates HTML
-                v
-          HTML RESPONSE
-                |
-                v
-          USER BROWSER
-                |
-                | Hydration (JavaScript)
-                v
-          INTERACTIVE PAGE
-# difference between scripts npm run dev , npm run build , npm run start 
-# npm run dev : run the app for developement mode using intalled dependencies using npm install 
-# npm run build : build application in .next for production 
-# npm run start : start the production server 
-
-# Kubernetes Understanding
-# apiVersion: API_GROUP / API_VERSION
