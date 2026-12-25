@@ -6,6 +6,7 @@
 
 services:
   frontend:
+    build: ./frontend
     image: smartcampus-front:v1
     build: ./frontend
     container_name: smartcampus-frontend

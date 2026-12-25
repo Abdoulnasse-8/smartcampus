@@ -1,0 +1,41 @@
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+    }
+
+    stages {
+        stage('Infrastructure') {
+            steps {
+                dir('infra/tp-ansible/terraform') {
+                    sh 'terraform init -input=false'
+                    sh 'terraform apply -auto-approve -input=false'
+                    sh 'mkdir -p ../ansible/inventaire && terraform output -raw inventaire > ../ansible/inventaire/hosts.ini'
+                }
+            }
+        }
+
+        stage('Configuration') {
+            steps {
+                dir('infra/tp-ansible/ansible') {
+                    withCredentials([
+                        sshUserPrivateKey(credentialsId: 'smartcampus-ssh', keyFileVariable: 'ANSIBLE_PRIVATE_KEY_FILE'),
+                        file(credentialsId: 'vault-pass', variable: 'ANSIBLE_VAULT_PASSWORD_FILE')
+                    ]) {
+                        sh 'ansible-playbook site.yml --syntax-check'
+                        sh 'ansible-lint site.yml'
+                        sh 'ansible-playbook site.yml'
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        failure {
+            echo 'Échec : lire le journal du stage en erreur'
+        }
+    }
+}
