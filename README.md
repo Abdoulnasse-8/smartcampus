@@ -39,6 +39,7 @@ Plateforme universitaire de réservation de salles — MVP.
 ```
 smartcampus/
 ├── backend/
+│   ├── Dockerfile              # Image de l'API (multi-stage, non-root)
 │   ├── src/
 │   │   ├── app.js              # Application Express (routes + health)
 │   │   ├── server.js           # Point d'entrée (init DB + listen)
@@ -55,9 +56,12 @@ smartcampus/
 │   ├── lib/                    # api.ts (Axios + JWT), types.ts
 │   ├── middleware.ts           # Protection des routes (cookie token)
 │   └── next.config.mjs         # Rewrites /api -> backend
-├── Dockerfile                  # Image de l'API (multi-stage, non-root)
+├── k8s/                        # Deployment, Service, ConfigMap, Secret
+├── infra/
+│   ├── terraform/              # TP6 : module web Nginx appelé deux fois
+│   └── tp-ansible/             # TP7 : serveurs créés par Terraform, configurés par Ansible
 ├── .dockerignore
-├── compose.yaml                # API + PostgreSQL + volumes + healthchecks
+├── compose.yaml                # Frontend + API + PostgreSQL
 └── Jenkinsfile                 # Pipeline CI/CD
 ```
 
@@ -136,7 +140,7 @@ par Jenkins) et peut tourner seule (SQLite) ou avec PostgreSQL via Compose.
 tar --exclude=node_modules -czf smartcampus-build.tar.gz backend frontend
 
 # 2) Image
-docker build -t smartcampus:1.0 .
+docker build -f backend/Dockerfile -t smartcampus:1.0 .
 
 # 3a) Conteneur seul — SQLite persistée dans un volume
 docker run -d --name smartcampus -p 8080:8080 -v smartcampus-data:/data smartcampus:1.0
@@ -151,43 +155,7 @@ Le driver de base est choisi par variables d'environnement : `DB_DRIVER=sqlite`
 (défaut) ou `DB_DRIVER=postgres` + `DATABASE_URL` (voir `backend/.env.example`).
 Dans Compose, l'API joint PostgreSQL par le **nom du service** (`postgres`).
 
-## Kubernetes
 
-Manifests dans `k8s/` : API (2 réplicas), frontend, PostgreSQL (volume persistant),
-ConfigMap et Secrets. Les images doivent exister localement
-(`smartcampus:1.0`, `smartcampus-front:v1`, voir section Docker).
-
-```bash
-# Docker Desktop : Settings > Kubernetes > Enable Kubernetes
-kubectl apply -f k8s/
-kubectl get pods -w                       # tous « Running » / « 1/1 »
-kubectl port-forward svc/smartcampus 8080:80   # API  -> http://localhost:8080
-# Frontend (NodePort)                      -> http://localhost:30300
-kubectl delete -f k8s/                    # nettoyage
-```
-
-Les secrets de `k8s/app-secret.yaml` sont des valeurs de **développement** : les
-remplacer (voir le commentaire du fichier) pour tout autre usage.
-
-## Jenkins : webhook GitHub
-
-Le `Jenkinsfile` déclare `githubPush()`. Dans Jenkins : plugin *GitHub*, job
-`smartcampus-pipeline` > Build Triggers > *GitHub hook trigger for GITScm polling*
-(décocher Poll SCM). Dans GitHub : Settings > Webhooks > Payload URL
-`https://<url-jenkins>/github-webhook/`, type `application/json`, événement *push*.
-L'étape `Docker` du pipeline est ignorée si l'agent n'a pas Docker.
-
-**Jenkins en local (WSL) :** exposer le port 8090 avec un tunnel sans compte :
-
-```bash
-winget install --id Cloudflare.cloudflared -e
-cloudflared tunnel --url http://localhost:8090   # affiche https://xxxx.trycloudflare.com
-```
-
-Payload URL du webhook : `https://xxxx.trycloudflare.com/github-webhook/`. L'adresse change à
-chaque démarrage du tunnel : mettre à jour le webhook (Settings > Webhooks) quand elle change.
-Vérification : *Recent Deliveries* doit afficher `200`, et un push sur `main` lance un build en
-quelques secondes (Poll SCM désactivé).
 
 ## Déclenchement automatique
 
