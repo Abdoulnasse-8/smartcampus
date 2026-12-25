@@ -13,4 +13,9 @@ module.exports = {
   DB_DRIVER,
   DB_PATH: process.env.DB_PATH || 'smartcampus.db',
   DATABASE_URL: process.env.DATABASE_URL || '',
+  // SC-27 : règles métier des réservations
+  BOOKING_OPEN: process.env.BOOKING_OPEN || '08:00',
+  BOOKING_CLOSE: process.env.BOOKING_CLOSE || '20:00',
+  BOOKING_MAX_HOURS: Number(process.env.BOOKING_MAX_HOURS || 4),
+  BOOKING_MAX_ACTIVE: Number(process.env.BOOKING_MAX_ACTIVE || 5),
 };

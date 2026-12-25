@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS rooms (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL UNIQUE,
-  capacity INTEGER NOT NULL
+  capacity INTEGER NOT NULL,
+  building TEXT NOT NULL DEFAULT 'Principal'
 );
 
 CREATE TABLE IF NOT EXISTS bookings (
@@ -31,6 +32,19 @@ CREATE TABLE IF NOT EXISTS bookings (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS equipments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS room_equipments (
+  room_id INTEGER NOT NULL,
+  equipment_id INTEGER NOT NULL,
+  PRIMARY KEY (room_id, equipment_id),
+  FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
+  FOREIGN KEY (equipment_id) REFERENCES equipments(id) ON DELETE CASCADE
 );
 `;
 
@@ -46,7 +60,8 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS rooms (
   id SERIAL PRIMARY KEY,
   name TEXT NOT NULL UNIQUE,
-  capacity INTEGER NOT NULL
+  capacity INTEGER NOT NULL,
+  building TEXT NOT NULL DEFAULT 'Principal'
 );
 
 CREATE TABLE IF NOT EXISTS bookings (
@@ -58,7 +73,31 @@ CREATE TABLE IF NOT EXISTS bookings (
   heure_fin TEXT NOT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS equipments (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS room_equipments (
+  room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  equipment_id INTEGER NOT NULL REFERENCES equipments(id) ON DELETE CASCADE,
+  PRIMARY KEY (room_id, equipment_id)
+);
 `;
+
+// Colonnes ajoutées après le Sprint 1 (bases existantes migrées au démarrage)
+const MIGRATIONS = [
+  ['rooms', 'building', "TEXT NOT NULL DEFAULT 'Principal'"],
+  ['rooms', 'floor', 'INTEGER'],
+  ['rooms', 'description', "TEXT NOT NULL DEFAULT ''"],
+  ['rooms', 'is_active', 'INTEGER NOT NULL DEFAULT 1'],
+  ['users', 'name', "TEXT NOT NULL DEFAULT ''"],
+  ['users', 'is_active', 'INTEGER NOT NULL DEFAULT 1'],
+  ['rooms', 'requires_approval', 'INTEGER NOT NULL DEFAULT 0'],
+  ['bookings', 'purpose', "TEXT NOT NULL DEFAULT ''"],
+  ['bookings', 'status', "TEXT NOT NULL DEFAULT 'approved'"],
+];
 
 // PostgreSQL utilise $1, $2... ; SQLite et notre code restent sur '?'
 function toPlaceholders(sql) {
@@ -77,12 +116,21 @@ async function init() {
     });
     await pool.query('SELECT 1');
     await pool.query(POSTGRES_SCHEMA);
+    for (const [table, column, ddl] of MIGRATIONS) {
+      await pool.query(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS ${column} ${ddl}`);
+    }
   } else {
     const Database = require('better-sqlite3');
     sqlite = new Database(config.DB_PATH);
     sqlite.pragma('journal_mode = ' + (config.DB_PATH === ':memory:' ? 'memory' : 'wal'));
     sqlite.pragma('foreign_keys = ON');
     sqlite.exec(SQLITE_SCHEMA);
+    for (const [table, column, ddl] of MIGRATIONS) {
+      const cols = sqlite.prepare(`PRAGMA table_info(${table})`).all();
+      if (!cols.some((c) => c.name === column)) {
+        sqlite.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+      }
+    }
   }
   await seed();
 }
@@ -117,28 +165,37 @@ async function seed() {
   const userCount = Number((await get('SELECT COUNT(*) AS c FROM users')).c);
   if (userCount === 0) {
     const hash = bcrypt.hashSync('password123', 10);
-    await run('INSERT INTO users (email, password, role) VALUES (?, ?, ?)', [
+    await run('INSERT INTO users (email, password, role, name) VALUES (?, ?, ?, ?)', [
       'admin@smartcampus.com',
       hash,
       'admin',
+      'Administrateur',
     ]);
-    await run('INSERT INTO users (email, password, role) VALUES (?, ?, ?)', [
+    await run('INSERT INTO users (email, password, role, name) VALUES (?, ?, ?, ?)', [
       'etudiant@smartcampus.com',
       bcrypt.hashSync('password123', 10),
       'student',
+      'Étudiant Démo',
     ]);
   }
 
   const roomCount = Number((await get('SELECT COUNT(*) AS c FROM rooms')).c);
   if (roomCount === 0) {
     const rooms = [
-      ['Amphi A', 120],
-      ['B101', 30],
-      ['B102', 30],
-      ['Labo Info', 24],
+      ['Amphi A', 120, 'Bâtiment A'],
+      ['B101', 30, 'Bâtiment B'],
+      ['B102', 30, 'Bâtiment B'],
+      ['Labo Info', 24, 'Bâtiment C'],
     ];
-    for (const [name, capacity] of rooms) {
-      await run('INSERT INTO rooms (name, capacity) VALUES (?, ?)', [name, capacity]);
+    for (const [name, capacity, building] of rooms) {
+      await run('INSERT INTO rooms (name, capacity, building) VALUES (?, ?, ?)', [name, capacity, building]);
+    }
+  }
+
+  const eqCount = Number((await get('SELECT COUNT(*) AS c FROM equipments')).c);
+  if (eqCount === 0) {
+    for (const name of ['Projecteur', 'Tableau interactif', 'Prises électriques', 'Visioconférence']) {
+      await run('INSERT INTO equipments (name) VALUES (?)', [name]);
     }
   }
 }
