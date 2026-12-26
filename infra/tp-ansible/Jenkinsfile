@@ -7,23 +7,33 @@ pipeline {
     }
 
     stages {
-        stage('Terraform et Nginx') {
+        stage('Infrastructure') {
             steps {
-                sh 'python3 infra/lab.py terraform'
+                dir('infra/tp-ansible/terraform') {
+                    sh 'terraform init -input=false'
+                    sh 'terraform apply -auto-approve -input=false'
+                    sh 'mkdir -p ../ansible/inventaire && terraform output -raw inventaire > ../ansible/inventaire/hosts.ini'
+                }
             }
         }
 
-        stage('Ansible et idempotence') {
+        stage('Configuration') {
             steps {
-                sh 'python3 infra/lab.py ansible'
+                dir('infra/tp-ansible/ansible') {
+                    withCredentials([
+                        sshUserPrivateKey(credentialsId: 'smartcampus-ssh', keyFileVariable: 'ANSIBLE_PRIVATE_KEY_FILE'),
+                        file(credentialsId: 'vault-pass', variable: 'ANSIBLE_VAULT_PASSWORD_FILE')
+                    ]) {
+                        sh 'ansible-playbook site.yml --syntax-check'
+                        sh 'ansible-lint site.yml'
+                        sh 'ansible-playbook site.yml'
+                    }
+                }
             }
         }
     }
 
     post {
-        success {
-            archiveArtifacts artifacts: 'infra/preuves/*.txt,infra/preuves/*.html', fingerprint: true
-        }
         failure {
             echo 'Échec : lire le journal du stage en erreur'
         }
