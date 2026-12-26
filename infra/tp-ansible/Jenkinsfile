@@ -1,0 +1,31 @@
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+    }
+
+    stages {
+        stage('Terraform et Nginx') {
+            steps {
+                sh 'python3 infra/lab.py terraform'
+            }
+        }
+
+        stage('Ansible et idempotence') {
+            steps {
+                sh 'python3 infra/lab.py ansible'
+            }
+        }
+    }
+
+    post {
+        success {
+            archiveArtifacts artifacts: 'infra/preuves/*.txt,infra/preuves/*.html', fingerprint: true
+        }
+        failure {
+            echo 'Échec : lire le journal du stage en erreur'
+        }
+    }
+}
