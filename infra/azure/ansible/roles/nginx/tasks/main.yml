@@ -1,0 +1,35 @@
+---
+- name: Installer Nginx
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+    update_cache: true
+
+- name: Déployer le proxy HTTP vers Next.js
+  ansible.builtin.template:
+    src: smartcampus.conf.j2
+    dest: /etc/nginx/sites-available/smartcampus.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Vérifier puis recharger Nginx
+
+- name: Activer le site SmartCampus
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/smartcampus.conf
+    dest: /etc/nginx/sites-enabled/smartcampus.conf
+    state: link
+  notify: Vérifier puis recharger Nginx
+
+- name: Désactiver le site Nginx par défaut
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Vérifier puis recharger Nginx
+
+- name: Activer Nginx
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true
+

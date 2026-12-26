@@ -1,0 +1,65 @@
+---
+- name: Créer les répertoires de l’application
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: /opt/smartcampus, mode: "0755" }
+    - { path: /etc/smartcampus, mode: "0700" }
+
+- name: Copier le fichier Compose de production
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../../compose.production.yaml"
+    dest: /opt/smartcampus/compose.production.yaml
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Écrire la configuration sensible de l’application
+  ansible.builtin.template:
+    src: app.env.j2
+    dest: /etc/smartcampus/app.env
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Écrire la configuration sensible de PostgreSQL
+  ansible.builtin.template:
+    src: database.env.j2
+    dest: /etc/smartcampus/database.env
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Vérifier la configuration Compose
+  ansible.builtin.command:
+    cmd: docker compose --env-file /etc/smartcampus/app.env -f /opt/smartcampus/compose.production.yaml config --quiet
+  changed_when: false
+  no_log: true
+
+- name: Télécharger les images publiées
+  ansible.builtin.command:
+    cmd: docker compose --env-file /etc/smartcampus/app.env -f /opt/smartcampus/compose.production.yaml pull
+  register: compose_pull
+  changed_when: "'Downloaded newer image' in compose_pull.stdout or 'Pull complete' in compose_pull.stdout"
+
+- name: Démarrer ou mettre à jour SmartCampus
+  ansible.builtin.command:
+    cmd: docker compose --env-file /etc/smartcampus/app.env -f /opt/smartcampus/compose.production.yaml up -d --remove-orphans
+  register: compose_up
+  changed_when: "'Started' in compose_up.stdout or 'Recreated' in compose_up.stdout or 'Created' in compose_up.stdout"
+
+- name: Attendre la réponse de santé de l’application
+  ansible.builtin.uri:
+    url: http://127.0.0.1:3000/api/health
+    status_code: 200
+  register: health
+  retries: 12
+  delay: 5
+  until: health.status == 200
+
