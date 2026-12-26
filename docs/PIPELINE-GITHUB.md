@@ -3,8 +3,8 @@
 ## Ce que fait le pipeline
 
 - `SmartCampus CI` execute les tests backend sur Ubuntu et Windows, construit le frontend, puis construit les deux images Docker.
-- Sur une poussee dans `main`, le pipeline publie les images API et frontend dans GHCR, etiquetees par SHA et `latest`.
-- Avec `workflow_dispatch`, on peut lancer manuellement le meme job de publication depuis une branche choisie, apres les tests et les builds.
+- Sur une poussee dans `main` ou `feature/sprint5-admin-notifications-ci`, le pipeline publie les images API et frontend dans GHCR, etiquetees par SHA et `latest`, apres les tests et les builds.
+- Une PR execute les tests et les builds, sans publier les images.
 - `TP Terraform et Ansible` valide les fichiers Terraform Azure sans creer de ressources, puis execute les TPs Docker du professeur dans un runner Ubuntu jetable.
 
 ## Deploiement Azure etudiant
