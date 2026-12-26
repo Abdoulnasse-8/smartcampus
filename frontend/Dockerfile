@@ -13,6 +13,7 @@ ENV API_URL=${API_URL} \
 RUN npm run build
 
 FROM node:22-bookworm-slim AS runtime
+LABEL org.opencontainers.image.source="https://github.com/Abdoulnasse-8/smartcampus"
 ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0 \
     PORT=3000
