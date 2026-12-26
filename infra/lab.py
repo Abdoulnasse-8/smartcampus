@@ -35,7 +35,9 @@ def docker(*args, **kwargs):
 
 
 def tf(folder, command, *args, **kwargs):
-    return run("terraform", command, "-no-color", *args, cwd=folder, **kwargs)
+    # `terraform state list` does not accept `-no-color` after `state`.
+    options = () if command == "state" else ("-no-color",)
+    return run("terraform", command, *options, *args, cwd=folder, **kwargs)
 
 
 def init(folder):
@@ -51,7 +53,7 @@ def deploy(folder, label, variable, allowed_replacement=None):
         for change in details.get("resource_changes", []):
             actions = change["change"]["actions"]
             if "delete" in actions and (change["address"] != allowed_replacement or "create" not in actions):
-                raise RuntimeError("Remplacement imprévu, plan non appliqué : " + change["address"])
+                raise RuntimeError("Remplacement imprÃ©vu, plan non appliquÃ© : " + change["address"])
         tf(folder, "apply", "-input=false", "tfplan", log=label+"-apply.txt")
     finally:
         plan.unlink(missing_ok=True)
@@ -70,7 +72,7 @@ def page(port, server=None):
                 header = response.headers.get("X-Serveur")
                 valid = (header == server and "Serveur : "+server in html) if server else "Welcome to nginx!" in html
                 if response.status != 200 or not valid:
-                    raise RuntimeError("Réponse HTTP inattendue sur "+url)
+                    raise RuntimeError("RÃ©ponse HTTP inattendue sur "+url)
                 print(url, response.status, header or "Nginx")
                 (REPORT / f"http-{port}.html").write_text(html, encoding="utf-8")
                 return
@@ -82,7 +84,7 @@ def page(port, server=None):
 
 def nginx():
     init(TF)
-    # Éviter un aller-retour 8083 -> 8082 -> 8083 lors des relances.
+    # Ã‰viter un aller-retour 8083 -> 8082 -> 8083 lors des relances.
     current = {}
     if (TF / "terraform.tfstate").exists():
         current = json.loads(run("terraform", "show", "-json", cwd=TF, quiet=True))
@@ -105,10 +107,10 @@ def configure():
     docker("build", "-t", IMAGE, str(ANS / "ansible"))
     key = docker("run", "--rm", "-v", "smartcampus-lab-keys:/keys", IMAGE, "init", quiet=True)
     if not key.startswith("ssh-ed25519 ") or "\n" in key:
-        raise RuntimeError("Clé publique du laboratoire invalide")
+        raise RuntimeError("ClÃ© publique du laboratoire invalide")
     public = NODES / "noeud/cle.pub"
     if public.exists() and public.read_text().strip() != key:
-        raise RuntimeError("Une autre clé publique est déjà utilisée dans ce dossier.")
+        raise RuntimeError("Une autre clÃ© publique est dÃ©jÃ  utilisÃ©e dans ce dossier.")
     public.write_text(key+"\n", encoding="ascii")
     init(NODES)
     deploy(NODES, "05-noeuds", "-var=http_offset=100")
@@ -134,7 +136,7 @@ def main():
     mode = parser.parse_args().mode
     REPORT.mkdir(exist_ok=True)
     if os.environ.get("TF_WORKSPACE", "default") != "default" or os.environ.get("TF_DATA_DIR"):
-        sys.exit("Utiliser le workspace Terraform local par défaut pour ce laboratoire.")
+        sys.exit("Utiliser le workspace Terraform local par dÃ©faut pour ce laboratoire.")
     os.environ["TF_VAR_docker_host"] = HOST
     run("terraform", "version")
     run("terraform", "fmt", "-check", "-recursive")
@@ -148,11 +150,12 @@ def main():
         nginx()
     if mode in ("ansible", "tout"):
         configure()
-    print("Contrôles réussis. Preuves dans", REPORT)
+    print("ContrÃ´les rÃ©ussis. Preuves dans", REPORT)
 
 
 if __name__ == "__main__":
     try:
         main()
     except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
-        sys.exit(f"Arrêt du TP : {exc}")
+        sys.exit(f"ArrÃªt du TP : {exc}")
+
