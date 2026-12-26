@@ -34,6 +34,8 @@ JSON request bodies use `Content-Type: application/json`.
 | GET | `/bookings/calendar?from=YYYY-MM-DD&to=YYYY-MM-DD` | Signed in | Calendar view |
 | POST | `/bookings` | Signed in | Create one reservation |
 | POST | `/bookings/recurring` | Staff/admin | Create 2–12 weekly reservations atomically |
+| POST | `/bookings/:id/check-in-code` | Owner/admin | Issue a short-lived one-time arrival QR URL for today’s approved reservation |
+| POST | `/bookings/check-in` | Staff/admin | Consume a QR token and record arrival |
 | PUT / DELETE | `/bookings/:id` | Owner/admin | Edit/cancel reservation |
 | PATCH | `/bookings/:id/status` | Admin | Approve/reject a pending reservation |
 | GET | `/bookings/export.csv` | Admin | Export reservation list as CSV |
@@ -44,6 +46,8 @@ JSON request bodies use `Content-Type: application/json`.
 
 Common errors: `400` invalid input, `401` missing/invalid token, `403` forbidden,
 `404` not found, `409` room/time conflict, `422` booking rule, `429` rate limit.
+Approved reservations without check-in are automatically cancelled after a 15-minute
+grace period; the API process runs this sweep at startup and once a minute.
 
 Password reset and reservation emails use Resend when `RESEND_API_KEY` and `MAIL_FROM`
 are configured. `FRONTEND_URL` sets reset-link origin. Without mail credentials, the

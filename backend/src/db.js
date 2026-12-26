@@ -129,6 +129,7 @@ const MIGRATIONS = [
   ['bookings', 'status', "TEXT NOT NULL DEFAULT 'approved'"],
   ['bookings', 'recurrence_id', 'TEXT'],
   ['bookings', 'check_in_token_hash', 'TEXT'],
+  ['bookings', 'check_in_token_expires_at', 'TEXT'],
   ['bookings', 'checked_in_at', 'TEXT'],
 ];
 

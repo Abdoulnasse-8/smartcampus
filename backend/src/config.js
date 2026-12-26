@@ -10,6 +10,7 @@ module.exports = {
   RESEND_API_KEY: process.env.NODE_ENV === 'test' ? '' : process.env.RESEND_API_KEY,
   MAIL_FROM: process.env.MAIL_FROM,
   FRONTEND_URL: process.env.FRONTEND_URL || 'http://localhost:3000',
+  APP_TIME_ZONE: process.env.APP_TIME_ZONE || 'Africa/Casablanca',
   CORS_ORIGINS: (process.env.CORS_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000')
     .split(',').map((origin) => origin.trim()).filter(Boolean),
   LOGIN_RATE_LIMIT: Number(process.env.LOGIN_RATE_LIMIT || 30),
