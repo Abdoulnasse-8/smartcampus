@@ -57,7 +57,7 @@ jobs:
 
   publish-images:
     name: Publish des images dans GHCR
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/sprint5-admin-notifications-ci')
     needs: [check, container-build]
     runs-on: ubuntu-latest
     permissions:

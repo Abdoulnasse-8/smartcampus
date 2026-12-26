@@ -66,7 +66,7 @@ Lire le nouveau plan affiche puis taper `yes` seulement si les ressources et la 
 
 ## 5. Publier les images puis configurer la VM
 
-Les images doivent exister dans GHCR avant le role Ansible. Dans GitHub Actions, lancer `SmartCampus CI` avec **Run workflow** depuis la branche voulue. Attendre la reussite des tests et builds, puis le job de publication.
+Les images doivent exister dans GHCR avant le role Ansible. Une poussee validee sur `main` ou `feature/sprint5-admin-notifications-ci` lance les tests, les builds Docker puis la publication. Attendre la reussite du job `Publish des images dans GHCR`.
 
 Apres la premiere publication, rendre les packages `smartcampus-api` et `smartcampus-frontend` publics dans les parametres GHCR; ainsi Docker sur la VM peut les telecharger sans jeton.
 
