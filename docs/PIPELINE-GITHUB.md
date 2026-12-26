@@ -1,19 +1,27 @@
-# Pipeline GitHub de SmartCampus
+# Pipeline GitHub et deploiement Azure
 
-## Ce qui se lance automatiquement
+## Ce que fait le pipeline
 
-- `SmartCampus CI` démarre sur les pushes vers `main`, `fix/ubuntu-pr8` et
-  `feature/sprint5-admin-notifications-ci`, ainsi que sur les PR vers `main`
-  ou `fix/ubuntu-pr8`. Il lance Jest sur Ubuntu et Windows, conserve les
-  rapports de couverture, puis construit le frontend.
-- `TP Terraform et Ansible` démarre quand `infra/` change, ou manuellement
-  depuis **Actions**. Il vérifie les fichiers du TP, exécute Terraform et
-  Ansible dans un runner Ubuntu temporaire, puis archive les preuves.
+- `SmartCampus CI` execute les tests backend sur Ubuntu et Windows, construit le frontend, puis construit les deux images Docker.
+- Sur une poussee dans `main`, le pipeline publie les images API et frontend dans GHCR, etiquetees par SHA et `latest`.
+- Avec `workflow_dispatch`, on peut lancer manuellement le meme job de publication depuis une branche choisie, apres les tests et les builds.
+- `TP Terraform et Ansible` valide les fichiers Terraform Azure sans creer de ressources, puis execute les TPs Docker du professeur dans un runner Ubuntu jetable.
 
-## Lancer le TP sur son poste
+## Deploiement Azure etudiant
 
-Depuis la racine du dépôt, avec Docker Desktop en mode conteneurs Linux,
-Terraform et Python installés :
+Le module `infra/azure/terraform` prepare un groupe de ressources, un reseau, une IP publique, un NSG et une VM Ubuntu. Le role Ansible installe Docker, lance PostgreSQL et SmartCampus avec Compose, puis configure Nginx.
+
+Avant toute creation, verifier la region, le quota, le credit restant et l'estimation. Les VM, disques et adresses IP peuvent etre factures. Apres la demonstration, lancer `terraform destroy`; arreter la VM seule ne supprime pas tous les elements facturables.
+
+Les images GHCR doivent etre publiques pour que la VM les telecharge sans authentification. Apres leur premiere publication, regler la visibilite des deux packages dans les parametres Packages de GitHub. Pour un domaine, configurer ensuite DNS et HTTPS.
+
+## Secrets et fichiers locaux
+
+Ne jamais committer `terraform.tfvars`, l'inventaire Ansible, `vault.yml`, la cle SSH privee ou les mots de passe. Le `.gitignore` les exclut. Le guide complet etape par etape est dans `infra/azure/README.md`.
+
+## TP local du professeur
+
+Depuis la racine du depot, avec Docker Desktop en mode Linux, Terraform et Python :
 
 ```bash
 python infra/lab.py validation
@@ -21,18 +29,3 @@ python -m unittest discover -s infra -p 'test_*.py'
 python infra/lab.py tout
 ```
 
-Le TP crée des conteneurs Nginx de laboratoire. Sur GitHub Actions, le runner
-est jetable et les conteneurs sont nettoyés à la fin du job.
-
-## Ce qu’il reste pour un déploiement public
-
-Le TP fourni travaille avec le fournisseur Terraform Docker et configure des
-nœuds de démonstration Nginx. Il ne crée pas encore d’hébergement public pour
-SmartCampus. Pour publier le vrai frontend, l’API et PostgreSQL, il faut choisir
-la cible cloud/serveur, adapter Terraform et Ansible à cette cible, puis placer
-les clés et mots de passe dans les secrets d’un environnement GitHub.
-
-Le pipeline de production devra construire et publier des images Docker après
-la réussite de CI, puis déployer une version identifiée depuis `main`. Garder
-la mise en production derrière l’environnement GitHub `production` permettra
-de limiter les branches autorisées et de protéger les secrets.

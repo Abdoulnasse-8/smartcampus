@@ -1,0 +1,11 @@
+---
+- name: Déployer SmartCampus sur la VM Azure
+  hosts: smartcampus
+  become: true
+  vars:
+    app_frontend_url: "{{ frontend_url | default('http://' ~ ansible_host) }}"
+  roles:
+    - docker
+    - smartcampus
+    - nginx
+

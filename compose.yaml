@@ -6,9 +6,11 @@
 
 services:
   frontend:
-    build: ./frontend
     image: smartcampus-front:v1
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        API_URL: http://api:8080
     container_name: smartcampus-frontend
     ports:
       - "0.0.0.0:3000:3000"
@@ -67,3 +69,4 @@ services:
 volumes:
   pgdata:
     name: smartcampus-pgdata
+
