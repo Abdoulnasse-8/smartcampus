@@ -6,7 +6,7 @@ process.env.NODE_ENV = 'test';
 const crypto = require('node:crypto');
 const request = require('supertest');
 const { init, close, get, run } = require('../src/db');
-const { expireNoShows } = require('../src/services/noShows');
+const { expireNoShows, partsAt } = require('../src/services/noShows');
 const app = require('../src/app');
 
 let admin;
@@ -20,7 +20,7 @@ async function login(email) {
 async function createBooking({ date = '2049-01-01', heure_debut = '10:00', status = 'approved' } = {}) {
   const row = await run(
     `INSERT INTO bookings (user_id, room_id, date, heure_debut, heure_fin, status)
-     VALUES (2, 1, ?, ?, '11:00', ?) RETURNING id`,
+     VALUES (2, 1, ?, ?, '23:59', ?) RETURNING id`,
     [date, heure_debut, status]
   );
   return row.lastInsertRowid;
@@ -34,13 +34,17 @@ beforeAll(async () => {
 afterAll(async () => { await close(); });
 
 test('SC-34 : le QR est à usage unique et seul le personnel peut le valider', async () => {
-  const id = await createBooking();
-  const token = crypto.randomBytes(32).toString('base64url');
+  const current = partsAt(new Date());
+  const id = await createBooking({ date: current.date, heure_debut: current.time });
+  const issued = await request(app).post(`/api/bookings/${id}/check-in-code`)
+    .set(auth(student)).expect(201);
+  const qrUrl = new URL(issued.body.check_in_url);
+  const token = qrUrl.searchParams.get('token');
+  expect(qrUrl.pathname).toBe('/check-in');
   const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-  await run(
-    'UPDATE bookings SET check_in_token_hash = ?, check_in_token_expires_at = ? WHERE id = ?',
-    [tokenHash, new Date(Date.now() + 60_000).toISOString(), id]
-  );
+  const stored = await get('SELECT check_in_token_hash, check_in_token_expires_at FROM bookings WHERE id = ?', [id]);
+  expect(stored.check_in_token_hash).toBe(tokenHash);
+  expect(new Date(stored.check_in_token_expires_at).getTime()).toBeGreaterThan(Date.now());
 
   await request(app).post('/api/bookings/check-in').set(auth(student)).send({ token }).expect(403);
   await request(app).post('/api/bookings/check-in').set(auth(admin)).send({ token }).expect(200);
