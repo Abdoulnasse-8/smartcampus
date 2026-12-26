@@ -1,0 +1,159 @@
+openapi: 3.0.3
+info:
+  title: SmartCampus API
+  version: 1.0.0
+  description: API de réservation des salles du campus.
+servers:
+  - url: http://localhost:8080/api
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      security: []
+      summary: État de l’API
+      responses:
+        '200': { description: Service disponible }
+  /auth/login:
+    post:
+      security: []
+      summary: Connexion JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+      responses:
+        '200': { description: Connexion réussie }
+        '401': { description: Identifiants invalides }
+        '429': { description: Limite de requêtes atteinte }
+  /auth/register:
+    post:
+      security: []
+      summary: Inscription étudiant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+      responses:
+        '201': { description: Compte créé }
+        '400': { description: Données invalides }
+  /auth/forgot-password:
+    post:
+      security: []
+      summary: Demander un lien de réinitialisation
+      responses:
+        '202': { description: Réponse générique anti-énumération }
+  /auth/reset-password:
+    post:
+      security: []
+      summary: Consommer un jeton de réinitialisation
+      responses:
+        '200': { description: Mot de passe modifié }
+        '400': { description: Jeton invalide ou expiré }
+  /users/me:
+    get:
+      summary: Lire le profil
+      responses:
+        '200': { description: Profil courant }
+    put:
+      summary: Modifier le profil
+      responses:
+        '200': { description: Profil mis à jour }
+  /rooms:
+    get:
+      summary: Lister les salles
+      responses:
+        '200': { description: Salles disponibles }
+    post:
+      summary: Créer une salle (admin)
+      responses:
+        '201': { description: Salle créée }
+  /rooms/available:
+    get:
+      summary: Rechercher les salles libres
+      parameters:
+        - { in: query, name: date, required: true, schema: { type: string, format: date } }
+        - { in: query, name: heure_debut, required: true, schema: { type: string, example: '09:00' } }
+        - { in: query, name: heure_fin, required: true, schema: { type: string, example: '10:00' } }
+        - { in: query, name: capacity, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: Salles libres pour le créneau }
+  /bookings:
+    get:
+      summary: Historique des réservations
+      responses:
+        '200': { description: Liste paginée }
+    post:
+      summary: Créer une réservation
+      responses:
+        '201': { description: Réservation créée }
+        '409': { description: Conflit de créneau }
+        '422': { description: Règle métier non respectée }
+  /bookings/recurring:
+    post:
+      summary: Créer une série hebdomadaire (staff/admin)
+      responses:
+        '201': { description: Série créée }
+        '409': { description: Conflit; aucune occurrence créée }
+  /bookings/calendar:
+    get:
+      summary: Calendrier des réservations
+      responses:
+        '200': { description: Événements de la période }
+  /bookings/export.csv:
+    get:
+      summary: Export CSV (admin)
+      responses:
+        '200': { description: Export CSV, content type text/csv }
+  /bookings/{id}:
+    put:
+      summary: Modifier une réservation (propriétaire/admin)
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Réservation modifiée }
+        '409': { description: Conflit de créneau }
+    delete:
+      summary: Annuler une réservation (propriétaire/admin)
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Réservation annulée }
+  /bookings/{id}/status:
+    patch:
+      summary: Approuver/refuser (admin)
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Statut modifié }
+  /notifications:
+    get:
+      summary: Historique des notifications du compte
+      responses:
+        '200': { description: Notifications courantes }
+  /stats/occupancy:
+    get:
+      summary: Statistiques mensuelles (admin)
+      parameters:
+        - { in: query, name: month, required: true, schema: { type: string, example: '2026-12' } }
+      responses:
+        '200': { description: Occupation mensuelle }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

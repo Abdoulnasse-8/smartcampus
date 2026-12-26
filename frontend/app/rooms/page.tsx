@@ -22,7 +22,9 @@ export default function RoomsPage() {
   const [filters, setFilters] = useState({ date: '', heure_debut: '', heure_fin: '', capacity: '', building: '' });
   const [available, setAvailable] = useState<Set<number> | null>(null);
   const [searching, setSearching] = useState(false);
-  const [draft, setDraft] = useState<Draft>({ roomId: '', date: today(), start: '', end: '', purpose: '' });
+  const [draft, setDraft] = useState<Draft>({
+    roomId: '', date: today(), start: '', end: '', purpose: '', recurrenceCount: 1,
+  });
   const [burst, setBurst] = useState(0);
   const [refresh, setRefresh] = useState(0);
 
@@ -122,10 +124,12 @@ export default function RoomsPage() {
                     onPick={(s, e) => setDraft({ ...draft, start: s, end: e })} />
                   <BookingForm draft={draft} setDraft={setDraft}
                     onError={(m) => toast.push('error', m)}
-                    onBooked={(b) => {
+                    onBooked={(b, count) => {
                       setBurst((n) => n + 1);
                       setRefresh((n) => n + 1);
-                      toast.push('success', b.status === 'pending'
+                      toast.push('success', count && count > 1
+                        ? count + ' réservations hebdomadaires créées pour ' + b.room_name
+                        : b.status === 'pending'
                         ? `Demande envoyée : ${b.room_name}, en attente de validation`
                         : `C'est réservé ! ${b.room_name} le ${b.date}, ${b.heure_debut}–${b.heure_fin}`);
                     }} />

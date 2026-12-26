@@ -196,3 +196,20 @@ Le job Jenkins `smartcampus-pipeline` est configuré avec un trigger **Poll SCM*
 pipeline dès qu'un nouveau commit apparaît sur `main`.
 
 Polling vérifié toutes les minutes (`* * * * *`).
+
+## Sprint 5/6 : sécurité, récupération et démonstration
+
+- `POST /api/auth/forgot-password` et `/api/auth/reset-password` : jeton aléatoire
+  à usage unique, stocké haché, valable une heure. L’envoi réel requiert `RESEND_API_KEY`,
+  `MAIL_FROM` et `FRONTEND_URL` dans l’environnement du backend.
+- `GET /api/notifications` : historique privé des notifications de réservation.
+- `POST /api/bookings/recurring` : réservations hebdomadaires pour le personnel,
+  2 à 12 occurrences et annulation complète de la série en cas de conflit.
+- En-têtes de sécurité, CORS configurable et limites de requêtes sont appliqués côté API.
+- Le Jenkinsfile publie le rapport Jest, audite les dépendances de production et
+  peut lancer Compose sur `main` lorsque `COMPOSE_DEPLOY=true` et que Docker Compose
+  est disponible sur l’agent.
+
+Documents pour la présentation : [guide oral et démonstration](PRESENTATION.md),
+[référence API](docs/OPENAPI.md) et [contrat OpenAPI](docs/openapi.yaml).
+Le check-in QR est encore à réaliser.

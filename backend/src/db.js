@@ -46,6 +46,21 @@ CREATE TABLE IF NOT EXISTS room_equipments (
   FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
   FOREIGN KEY (equipment_id) REFERENCES equipments(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS booking_notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  booking_id INTEGER NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  event TEXT NOT NULL,
+  delivery_status TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 `;
 
 const POSTGRES_SCHEMA = `
@@ -84,6 +99,21 @@ CREATE TABLE IF NOT EXISTS room_equipments (
   equipment_id INTEGER NOT NULL REFERENCES equipments(id) ON DELETE CASCADE,
   PRIMARY KEY (room_id, equipment_id)
 );
+
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS booking_notifications (
+  id SERIAL PRIMARY KEY,
+  booking_id INTEGER NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  event TEXT NOT NULL,
+  delivery_status TEXT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 `;
 
 // Colonnes ajoutées après le Sprint 1 (bases existantes migrées au démarrage)
@@ -97,6 +127,9 @@ const MIGRATIONS = [
   ['rooms', 'requires_approval', 'INTEGER NOT NULL DEFAULT 0'],
   ['bookings', 'purpose', "TEXT NOT NULL DEFAULT ''"],
   ['bookings', 'status', "TEXT NOT NULL DEFAULT 'approved'"],
+  ['bookings', 'recurrence_id', 'TEXT'],
+  ['bookings', 'check_in_token_hash', 'TEXT'],
+  ['bookings', 'checked_in_at', 'TEXT'],
 ];
 
 // PostgreSQL utilise $1, $2... ; SQLite et notre code restent sur '?'

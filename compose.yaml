@@ -28,6 +28,8 @@ services:
       DB_DRIVER: postgres
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
       # Nom d'hôte = nom du service compose → résolution DNS interne du réseau
       DATABASE_URL: postgres://smartcampus:smartcampus@postgres:5432/smartcampus
       JWT_SECRET: ${JWT_SECRET:-smartcampus-compose-secret}

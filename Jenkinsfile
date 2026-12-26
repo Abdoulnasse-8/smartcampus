@@ -64,6 +64,17 @@ pipeline {
             }
         }
 
+        stage('Dependency audit') {
+            steps {
+                dir('backend') {
+                    sh 'npm audit --omit=dev --audit-level=high'
+                }
+                dir('frontend') {
+                    sh 'npm audit --omit=dev --audit-level=high'
+                }
+            }
+        }
+
         // Images Docker : seulement si l'agent a Docker (sinon l'etape est ignoree).
         // L'image API est construite depuis l'artefact smartcampus-build.tar.gz.
         stage('Docker') {
@@ -73,6 +84,21 @@ pipeline {
             steps {
                 sh 'docker build -f backend/Dockerfile -t smartcampus:1.0 -t smartcampus:${BUILD_NUMBER} .'
                 sh 'docker build -t smartcampus-front:v1 frontend'
+            }
+        }
+
+        // Deployment stays opt-in and runs only on main, on a Jenkins agent
+        // configured with Docker Compose and access to the intended demo host.
+        stage('Deploy Compose') {
+            when {
+                allOf {
+                    branch 'main'
+                    expression { env.COMPOSE_DEPLOY == 'true' }
+                }
+            }
+            steps {
+                sh 'docker compose up -d --build'
+                sh 'docker compose ps'
             }
         }
     }
