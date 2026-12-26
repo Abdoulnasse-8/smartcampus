@@ -43,7 +43,10 @@ Compte étudiant : `etudiant@smartcampus.com` / `password123`.
    pas révéler si une adresse est inscrite.
 4. **Personnel** : avec un compte staff, créer une série de 2 à 12 réservations
    hebdomadaires. La création entière est annulée si un créneau entre en conflit.
-5. **Qualité** : depuis `backend`, lancer `npm run test:ci` et montrer le rapport
+5. **Arrivée** : ouvrir une réservation approuvée pendant la fenêtre de 15 minutes,
+   afficher son QR, puis l’ouvrir avec une session staff/admin pour enregistrer
+   l’arrivée. Les QR expirent après usage; un no-show est libéré après 15 minutes.
+6. **Qualité** : depuis `backend`, lancer `npm run test:ci` et montrer le rapport
    Jest et le seuil de couverture dans `backend/coverage/`.
 
 ## Architecture à expliquer
@@ -66,8 +69,9 @@ Les jetons de récupération sont aléatoires, hachés en base et à usage uniqu
 ## À annoncer honnêtement
 
 - E-mails réels : il faut fournir `RESEND_API_KEY` et `MAIL_FROM` dans `backend/.env`.
-- Le check-in par QR est encore une suite à implémenter; ne pas le présenter comme
-  disponible dans cette version.
+- Le QR s’affiche pour les réservations approuvées du jour, dans les 15 minutes
+  avant/après le début. Il faut être connecté en staff/admin sur l’appareil qui
+  ouvre le lien QR; l’URL affichée doit être joignable depuis cet appareil.
 - Le déploiement Compose automatisé doit être activé sur un agent Jenkins ayant
   accès à Docker et à l’environnement cible.
 
@@ -82,6 +86,6 @@ les contrôles RBAC sont appliqués côté API.
 **Comment envoyer les e-mails ?** Configurer les variables Resend côté backend.
 Les tests mockent le fournisseur pour rester reproductibles.
 
-**Que reste-t-il ?** Check-in QR, étapes ESLint/audit de dépendances dans Jenkins,
+**Que reste-t-il ?** Étape ESLint dans Jenkins,
 déploiement Compose automatique sur un runner configuré et validation de la
 configuration de messagerie de démonstration.

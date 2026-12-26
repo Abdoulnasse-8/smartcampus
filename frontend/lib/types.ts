@@ -55,6 +55,7 @@ export interface Booking {
   heure_fin: string;
   purpose?: string;
   status: BookingStatus;
+  checked_in_at?: string | null;
   user_email?: string;
   building?: string;
   room_name: string;

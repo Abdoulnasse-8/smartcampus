@@ -205,6 +205,9 @@ Polling vérifié toutes les minutes (`* * * * *`).
 - `GET /api/notifications` : historique privé des notifications de réservation.
 - `POST /api/bookings/recurring` : réservations hebdomadaires pour le personnel,
   2 à 12 occurrences et annulation complète de la série en cas de conflit.
+- `POST /api/bookings/:id/check-in-code` / `POST /api/bookings/check-in` : QR
+  temporaire à usage unique; staff/admin valide l’arrivée. Les no-shows sont
+  annulés et le créneau libéré après 15 minutes.
 - En-têtes de sécurité, CORS configurable et limites de requêtes sont appliqués côté API.
 - Le Jenkinsfile publie le rapport Jest, audite les dépendances de production et
   peut lancer Compose sur `main` lorsque `COMPOSE_DEPLOY=true` et que Docker Compose
@@ -212,4 +215,3 @@ Polling vérifié toutes les minutes (`* * * * *`).
 
 Documents pour la présentation : [guide oral et démonstration](PRESENTATION.md),
 [référence API](docs/OPENAPI.md) et [contrat OpenAPI](docs/openapi.yaml).
-Le check-in QR est encore à réaliser.

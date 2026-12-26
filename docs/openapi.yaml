@@ -108,6 +108,21 @@ paths:
       responses:
         '201': { description: Série créée }
         '409': { description: Conflit; aucune occurrence créée }
+  /bookings/{id}/check-in-code:
+    post:
+      summary: Émettre un lien QR temporaire (propriétaire/admin)
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer } }
+      responses:
+        '201': { description: URL QR à usage unique, valide dans la fenêtre d’arrivée }
+        '409': { description: Hors fenêtre ou réservation non approuvée }
+  /bookings/check-in:
+    post:
+      summary: Valider un QR (staff/admin)
+      responses:
+        '200': { description: Arrivée enregistrée; jeton consommé }
+        '400': { description: Jeton invalide, expiré ou déjà utilisé }
+        '403': { description: Rôle personnel/admin requis }
   /bookings/calendar:
     get:
       summary: Calendrier des réservations
