@@ -4,7 +4,6 @@
     name: nginx
     state: present
     update_cache: true
-    cache_valid_time: 3600
 
 - name: Démarrer Nginx
   ansible.builtin.service:
@@ -48,4 +47,3 @@
     dest: /etc/smartcampus/app.env
     mode: "0600"
   no_log: true
-  diff: false

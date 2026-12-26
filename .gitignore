@@ -41,13 +41,23 @@ Thumbs.db
 # Artefact CI produit localement (régénéré par Jenkins)
 smartcampus-build.tar.gz
 
-# État et secrets générés par le TP Terraform / Ansible
+# Terraform
 **/.terraform/
-*.tfstate*
+*.tfstate
+*.tfstate.*
 tfplan*
 *.tfplan
-*.tfvars*
-crash*.log
+*.tfvars
+*.tfvars.json
+crash.log
+
+# Ansible
+.vault_pass
+infra/tp-ansible/ansible/inventaire/hosts.ini
+
+# Generated Terraform and Ansible lab files
+*.tfplan
+tfplan*
 .vault_pass
 infra/tp-ansible/terraform/noeud/cle.pub
 infra/tp-ansible/ansible/inventaire/
