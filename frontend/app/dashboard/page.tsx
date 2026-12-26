@@ -109,7 +109,11 @@ export default function DashboardPage() {
   async function showCheckInQr(id: number) {
     try {
       const { data } = await api.post<{ check_in_url: string }>(`/bookings/${id}/check-in-code`);
-      setCheckInQr({ id, url: data.check_in_url, matrix: makeQrMatrix(data.check_in_url) });
+      // Keep the host used to open the app so a phone on the same LAN can scan it.
+      const checkInUrl = new URL(data.check_in_url);
+      checkInUrl.origin = window.location.origin;
+      const url = checkInUrl.toString();
+      setCheckInQr({ id, url, matrix: makeQrMatrix(url) });
     } catch (err) {
       toast.push('error', errorMessage(err, 'Le QR sera disponible 15 minutes avant le début du créneau'));
     }
