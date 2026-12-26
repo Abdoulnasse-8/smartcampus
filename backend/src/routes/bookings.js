@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('node:crypto');
 const config = require('../config');
 const { notifyBooking } = require('../services/bookingMail');
 const { all, get, run } = require('../db');
@@ -37,7 +38,7 @@ const STATUSES = ['pending', 'approved', 'rejected', 'cancelled'];
 const ACTIVE = "('pending', 'approved')";
 
 const SELECT_BOOKING = `
-  SELECT b.id, b.user_id, b.room_id, b.date, b.heure_debut, b.heure_fin, b.purpose, b.status,
+  SELECT b.id, b.user_id, b.room_id, b.date, b.heure_debut, b.heure_fin, b.purpose, b.status, b.recurrence_id,
          b.created_at, r.name AS room_name, r.capacity, r.building
   FROM bookings b JOIN rooms r ON r.id = b.room_id`;
 
@@ -60,6 +61,10 @@ function validateSlot({ date, heure_debut, heure_fin }) {
   }
   if (heure_fin <= heure_debut) {
     throw new RuleError(400, 'heure_fin doit être postérieure à heure_debut');
+  }
+  const parsed = new Date(date + 'T00:00:00.000Z');
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+    throw new RuleError(400, 'Date invalide');
   }
 }
 
@@ -166,6 +171,59 @@ router.get('/', requireAuth, async (req, res, next) => {
     return res.status(200).json(bookings);
   } catch (err) {
     return next(err);
+  }
+});
+
+router.post('/recurring', requireAuth, async (req, res, next) => {
+  if (!['staff', 'admin'].includes(req.user.role)) {
+    return res.status(403).json({ error: 'Les réservations hebdomadaires sont réservées au personnel' });
+  }
+  const { room_id, date, heure_debut, heure_fin, purpose = '', occurrences } = req.body || {};
+  if (!Number.isSafeInteger(Number(room_id)) || !Number.isInteger(occurrences) ||
+      occurrences < 2 || occurrences > 12 || typeof purpose !== 'string') {
+    return res.status(400).json({ error: 'room_id, motif et 2 à 12 occurrences hebdomadaires sont requis' });
+  }
+  try { validateSlot({ date, heure_debut, heure_fin }); }
+  catch (err) { return sendError(err, res, next); }
+  let room;
+  try { room = await get('SELECT id, is_active, requires_approval FROM rooms WHERE id = ?', [Number(room_id)]); }
+  catch (err) { return next(err); }
+  if (!room || Number(room.is_active) === 0) return res.status(404).json({ error: 'Salle inexistante' });
+  const seriesId = crypto.randomUUID();
+  const slots = Array.from({ length: occurrences }, (_, index) => {
+    const d = new Date(date + 'T00:00:00.000Z');
+    if (Number.isNaN(d.getTime())) throw new RuleError(400, 'Date invalide');
+    d.setUTCDate(d.getUTCDate() + index * 7);
+    return { date: d.toISOString().slice(0, 10), heure_debut, heure_fin };
+  });
+  const inserted = [];
+  try {
+    for (const slot of slots) {
+      validateSlot(slot);
+      checkBusinessRules(slot);
+      await checkConflict(room.id, slot);
+    }
+    for (const slot of slots) {
+      const result = await run(
+        'INSERT INTO bookings (user_id, room_id, date, heure_debut, heure_fin, purpose, status, recurrence_id) ' +
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id',
+        [req.user.id, room.id, slot.date, heure_debut, heure_fin, purpose.trim().slice(0, 200),
+          Number(room.requires_approval) === 1 ? 'pending' : 'approved', seriesId]
+      );
+      inserted.push(result.lastInsertRowid);
+    }
+    const bookings = await Promise.all(inserted.map(id =>
+      get(SELECT_BOOKING + ' WHERE b.id = ?', [id])));
+    for (const id of inserted) {
+      await notifyBooking(id, Number(room.requires_approval) === 1 ? 'pending' : 'confirmed');
+    }
+    return res.status(201).json({ recurrence_id: seriesId, bookings });
+  } catch (err) {
+    if (inserted.length) {
+      try { await run('DELETE FROM bookings WHERE recurrence_id = ?', [seriesId]); }
+      catch (rollbackError) { return next(rollbackError); }
+    }
+    return sendError(err, res, next);
   }
 });
 

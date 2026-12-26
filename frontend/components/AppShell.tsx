@@ -15,6 +15,7 @@ const NAV: NavItem[] = [
   { href: '/dashboard', label: 'Tableau de bord', icon: 'home' },
   { href: '/rooms', label: 'Salles', icon: 'door' },
   { href: '/calendar', label: 'Calendrier', icon: 'calendar' },
+  { href: '/notifications', label: 'Notifications', icon: 'bell' },
   { href: '/profile', label: 'Profil', icon: 'user' },
 ];
 const ADMIN_NAV: NavItem[] = [

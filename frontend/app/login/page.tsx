@@ -56,6 +56,12 @@ export default function LoginPage() {
         </button>
       </form>
 
+
+      <p className="mt-4 text-center text-sm">
+        <Link href="/forgot-password" className="font-semibold text-brand-600 hover:underline dark:text-brand-300">
+          Mot de passe oublié ?
+        </Link>
+      </p>
       <div className="mt-6 rounded-xl surface-2 p-3.5">
         <p className="muted mb-2 text-xs font-semibold uppercase tracking-wider">Comptes de démonstration</p>
         <div className="flex gap-2">
