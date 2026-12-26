@@ -18,6 +18,23 @@ export default function AdminBookingsPage() {
   const toast = useToast();
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [status, setStatus] = useState('pending');
+  const [exporting, setExporting] = useState(false);
+
+  async function exportBookings() {
+    setExporting(true);
+    try {
+      const { data } = await api.get<Blob>('/bookings/export.csv', { responseType: 'blob' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(data);
+      link.download = 'reservations.csv';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    } catch {
+      toast.push('error', 'Export CSV impossible');
+    } finally {
+      setExporting(false);
+    }
+  }
   const [bookings, setBookings] = useState<Booking[] | null>(null);
 
   const load = useCallback(async () => {
@@ -48,6 +65,11 @@ export default function AdminBookingsPage() {
 
   return (
     <AppShell title="Validation des réservations" subtitle="Validez ou refusez les demandes sur les salles sensibles">
+      {allowed && (
+        <button className="btn btn-primary mb-4" disabled={exporting} onClick={exportBookings}>
+          {exporting ? 'Export en cours…' : 'Exporter toutes les réservations (CSV)'}
+        </button>
+      )}
       <div className="surface-2 mb-4 inline-flex rounded-xl p-1">
         {TABS.map((t) => (
           <button key={t.v} onClick={() => setStatus(t.v)} className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${status === t.v ? 'bg-[var(--surface)] shadow' : 'muted'}`}>{t.l}</button>

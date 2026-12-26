@@ -54,3 +54,13 @@ crash.log
 # Ansible
 .vault_pass
 infra/tp-ansible/ansible/inventaire/hosts.ini
+
+# Generated Terraform and Ansible lab files
+*.tfplan
+tfplan*
+.vault_pass
+infra/tp-ansible/terraform/noeud/cle.pub
+infra/tp-ansible/ansible/inventaire/
+infra/tp-ansible/ansible/group_vars/web/vault.yml
+infra/preuves/
+__pycache__/

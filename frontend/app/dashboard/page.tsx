@@ -8,6 +8,7 @@ import Icon, { IconName } from '@/components/Icon';
 import { useToast } from '@/components/Providers';
 import StatusBadge from '@/components/StatusBadge';
 import { api, currentUser, errorMessage } from '@/lib/api';
+import { makeQrMatrix } from '@/lib/qr';
 import { fmtDateLong, isoDate, roomGradient } from '@/lib/design';
 import type { Booking, BookingStatus } from '@/lib/types';
 
@@ -40,6 +41,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Booking | null>(null);
   const [draft, setDraft] = useState({ date: '', heure_debut: '', heure_fin: '', purpose: '' });
+  const [checkInQr, setCheckInQr] = useState<{ id: number; url: string; matrix: boolean[][] } | null>(null);
 
   useEffect(() => setName((currentUser()?.name ?? '').split(' ')[0]), []);
 
@@ -102,6 +104,18 @@ export default function DashboardPage() {
     if (!editing) return;
     try { await api.put(`/bookings/${editing.id}`, draft); setEditing(null); toast.push('success', 'Réservation modifiée'); reload(); }
     catch (err) { toast.push('error', errorMessage(err, 'Modification impossible')); }
+  }
+
+  async function showCheckInQr(id: number) {
+    try {
+      const { data } = await api.post<{ check_in_url: string }>(`/bookings/${id}/check-in-code`);
+      // Keep the host used to open the app so a phone on the same LAN can scan it.
+      const checkInUrl = new URL(data.check_in_url);
+      const url = `${window.location.origin}${checkInUrl.pathname}${checkInUrl.search}`;
+      setCheckInQr({ id, url, matrix: makeQrMatrix(url) });
+    } catch (err) {
+      toast.push('error', errorMessage(err, 'Le QR sera disponible 15 minutes avant le début du créneau'));
+    }
   }
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -231,6 +245,8 @@ export default function DashboardPage() {
                     <td className="px-4 py-3"><StatusBadge status={b.status as BookingStatus} /></td>
                     <td className="space-x-2 whitespace-nowrap px-4 py-3 text-right">
                       {(b.status === 'pending' || b.status === 'approved') && (<>
+                        {b.status === 'approved' && !b.checked_in_at && <button className="btn btn-sm" onClick={() => showCheckInQr(b.id)}>QR arrivée</button>}
+                        {b.checked_in_at && <span className="text-xs font-semibold text-emerald-600">Arrivée enregistrée</span>}
                         <button className="btn btn-sm" onClick={() => { setEditing(b); setDraft({ date: b.date, heure_debut: b.heure_debut, heure_fin: b.heure_fin, purpose: b.purpose ?? '' }); }}><Icon name="pencil" size={13} /> Modifier</button>
                         <button className="btn btn-sm btn-danger" onClick={() => cancel(b.id)}>Annuler</button>
                       </>)}
@@ -250,6 +266,20 @@ export default function DashboardPage() {
           </div>
         )}
       </section>
+      {checkInQr && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label="QR code d’arrivée">
+          <div className="card w-full max-w-sm p-6 text-center">
+            <h2 className="text-lg font-extrabold">QR d’arrivée</h2>
+            <p className="muted mt-1 text-sm">À présenter au personnel. Valable uniquement autour du début du créneau.</p>
+            <svg className="mx-auto mt-4 h-64 w-64" viewBox={`0 0 ${checkInQr.matrix.length + 8} ${checkInQr.matrix.length + 8}`} role="img" aria-label="QR code à usage unique" shapeRendering="crispEdges">
+              <rect width="100%" height="100%" fill="white" />
+              <path fill="black" d={checkInQr.matrix.flatMap((row, y) => row.flatMap((dark, x) => dark ? [`M${x + 4} ${y + 4}h1v1h-1z`] : [])).join(' ')} />
+            </svg>
+            <p className="muted mt-2 break-all text-xs">Réservation #{checkInQr.id}</p>
+            <button className="btn btn-primary mt-4 w-full" onClick={() => setCheckInQr(null)}>Fermer</button>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }

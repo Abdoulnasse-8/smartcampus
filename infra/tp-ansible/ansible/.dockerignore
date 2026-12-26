@@ -1,0 +1,4 @@
+inventaire
+.vault_pass
+group_vars/web/vault.yml
+*.pem

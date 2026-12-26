@@ -2,7 +2,7 @@ FROM ubuntu:24.04
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends openssh-server python3 python3-apt sudo \
- && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /var/lib/apt/lists/* /etc/ssh/ssh_host_* \
  && mkdir -p /run/sshd \
  && useradd -m -s /bin/bash deploy \
  && usermod -p '*' deploy \
@@ -17,4 +17,4 @@ RUN chown -R deploy:deploy /home/deploy/.ssh \
 
 EXPOSE 22 80
 
-CMD ["/usr/sbin/sshd", "-D", "-e"]
+CMD ["sh", "-c", "ssh-keygen -A && exec /usr/sbin/sshd -D -e -o PasswordAuthentication=no"]

@@ -15,9 +15,12 @@ const NAV: NavItem[] = [
   { href: '/dashboard', label: 'Tableau de bord', icon: 'home' },
   { href: '/rooms', label: 'Salles', icon: 'door' },
   { href: '/calendar', label: 'Calendrier', icon: 'calendar' },
+  { href: '/notifications', label: 'Notifications', icon: 'bell' },
   { href: '/profile', label: 'Profil', icon: 'user' },
 ];
 const ADMIN_NAV: NavItem[] = [
+  { href: '/admin/users', label: 'Utilisateurs', icon: 'users' },
+  { href: '/admin/stats', label: 'Statistiques', icon: 'calendar' },
   { href: '/admin/rooms', label: 'Gérer les salles', icon: 'building' },
   { href: '/admin/bookings', label: 'Validation', icon: 'shield' },
 ];

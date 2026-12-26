@@ -1,7 +1,14 @@
-name: Compatibilité Node.js
+name: SmartCampus CI
 on:
+  push:
+    branches:
+      - main
+      - fix/ubuntu-pr8
+      - feature/sprint5-admin-notifications-ci
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - fix/ubuntu-pr8
   workflow_dispatch:
 
 permissions:
@@ -9,6 +16,7 @@ permissions:
 
 jobs:
   check:
+    name: Tests et build (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -16,14 +24,20 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
       - run: npm ci
         working-directory: backend
-      - run: npm test -- --runInBand
+      - run: npm run test:ci
         working-directory: backend
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: backend-tests-${{ matrix.os }}
+          path: backend/coverage/
+          if-no-files-found: error
       - run: npm ci
         working-directory: frontend
       - run: npm run build
