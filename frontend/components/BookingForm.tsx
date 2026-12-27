@@ -54,17 +54,17 @@ export default function BookingForm({ draft, setDraft, onBooked, onError }: Prop
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="label">Début</label>
-          <input type="time" required className="input" value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} />
+          <label htmlFor="booking-start" className="label">Début</label>
+          <input id="booking-start" type="time" required className="input" value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} />
         </div>
         <div>
-          <label className="label">Fin</label>
-          <input type="time" required className="input" value={draft.end} onChange={(e) => setDraft({ ...draft, end: e.target.value })} />
+          <label htmlFor="booking-end" className="label">Fin</label>
+          <input id="booking-end" type="time" required className="input" value={draft.end} onChange={(e) => setDraft({ ...draft, end: e.target.value })} />
         </div>
       </div>
       <div>
-        <label className="label">Motif (optionnel)</label>
-        <input type="text" maxLength={200} className="input" placeholder="TP, réunion, soutenance…" value={draft.purpose}
+        <label htmlFor="booking-purpose" className="label">Motif (optionnel)</label>
+        <input id="booking-purpose" type="text" maxLength={200} className="input" placeholder="TP, réunion, soutenance…" value={draft.purpose}
           onChange={(e) => setDraft({ ...draft, purpose: e.target.value })} />
       </div>
       {canRepeat && (

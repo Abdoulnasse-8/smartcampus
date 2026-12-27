@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Metric, SectionHeading, EmptyState, LoadingState } from '@/components/PageElements';
+import { initials } from '@/lib/design';
 import AppShell from '@/components/AppShell';
 import { useToast } from '@/components/Providers';
 import { api, currentUser, errorMessage } from '@/lib/api';
@@ -14,6 +16,7 @@ export default function AccountsPage() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [message, setMessage] = useState('Chargement…');
   const [query, setQuery] = useState('');
+  const [roleFilter, setRoleFilter] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -38,24 +41,34 @@ export default function AccountsPage() {
   }
 
   const filtered = accounts.filter(a =>
-    [a.name, a.email].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
+    (!roleFilter || a.role === roleFilter) && [a.name, a.email].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <AppShell title="Utilisateurs" subtitle="Gérez les rôles et les accès à SmartCampus">
-      {message ? <p role="status">{message}</p> : (
+      {message === 'Chargement…' ? <LoadingState label="Chargement des membres…" /> : message ? <p className="card p-6" role="alert">{message}</p> : (
+        <>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Metric label="Comptes" value={accounts.length} icon="users" />
+          <Metric label="Accès actifs" value={accounts.filter(a => a.is_active).length} icon="check" />
+          <Metric label="Administrateurs" value={accounts.filter(a => a.role === 'admin').length} icon="shield" />
+        </div>
+        <SectionHeading title="La communauté du campus" description="Retrouvez un membre et gérez ses autorisations." />
         <section className="card p-5">
-          <input type="search" className="surface-2 mb-4 w-full rounded-xl p-3" aria-label="Rechercher un compte"
-            placeholder="Nom ou adresse e-mail" value={query} onChange={e => setQuery(e.target.value)} />
-          {!filtered.length && <p>Aucun compte trouvé.</p>}
+          <div className="mb-4 flex flex-wrap gap-3">
+          <select aria-label="Filtrer par rôle" className="input sm:!w-auto" value={roleFilter} onChange={e => setRoleFilter(e.target.value)}><option value="">Tous les rôles</option>{Object.entries(roles).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select>
+          <input type="search" className="input min-w-0 sm:flex-1" aria-label="Rechercher un compte"
+            placeholder="Nom ou adresse e-mail" value={query} onChange={e => setQuery(e.target.value)} /></div>
+          <p className="muted text-xs" role="status">{filtered.length} résultat(s)</p>
+          {!filtered.length && <EmptyState icon="search" title="Aucun membre trouvé" description="Essayez un autre nom ou modifiez le rôle sélectionné." />}
           {filtered.map(a => {
             const self = currentUser()?.id === a.id;
             return (
-              <div key={a.id} className="flex flex-wrap items-center gap-4 border-b border-slate-400/20 py-4">
-                <div className="mr-auto min-w-0">
+              <div key={a.id} className="account-row">
+                <span className="account-avatar" aria-hidden="true">{initials(a.name || a.email)}</span><div className="mr-auto min-w-0 flex-1 basis-40">
                   <strong>{a.name || a.email}{self && ' (vous)'}</strong>
                   <p className="muted break-all text-sm">{a.email}</p>
                 </div>
-                <span className={a.is_active ? 'text-emerald-600' : 'muted'}>{a.is_active ? 'Actif' : 'Désactivé'}</span>
-                <select className="surface-2 rounded-lg p-2" aria-label={'Rôle de ' + a.email}
+                <span className={a.is_active ? 'chip !text-brand-600 dark:!text-brand-300' : 'chip'}>{a.is_active ? 'Actif' : 'Désactivé'}</span>
+                <select className="input !w-auto max-w-full" aria-label={'Rôle de ' + a.email}
                   value={a.role} disabled={self || saving} onChange={e => update(a, { role: e.target.value })}>
                   {Object.entries(roles).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
                 </select>
@@ -66,7 +79,7 @@ export default function AccountsPage() {
               </div>
             );
           })}
-        </section>
+        </section></>
       )}
     </AppShell>
   );

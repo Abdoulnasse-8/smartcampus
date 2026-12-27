@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import AppShell from '@/components/AppShell';
+import { EmptyState, LoadingState } from '@/components/PageElements';
 import Icon from '@/components/Icon';
 import { useToast } from '@/components/Providers';
 import { api } from '@/lib/api';
@@ -65,7 +66,7 @@ export default function CalendarPage() {
           <button onClick={() => shift(1)} className="btn btn-sm !p-2" aria-label="Suivant"><Icon name="arrow" size={15} /></button>
         </div>
         <h2 className="min-w-40 flex-1 text-base font-extrabold capitalize">{title}</h2>
-        <select className="input !w-auto" value={roomId} onChange={(e) => setRoomId(e.target.value)}>
+        <select aria-label="Filtrer par salle" className="input !w-auto max-w-full" value={roomId} onChange={(e) => setRoomId(e.target.value)}>
           <option value="">Toutes les salles</option>
           {rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
         </select>
@@ -74,14 +75,14 @@ export default function CalendarPage() {
         </label>
         <div className="surface-2 flex rounded-lg p-0.5">
           {(['week', 'month'] as const).map((m) => (
-            <button key={m} onClick={() => setMode(m)} className={`rounded-md px-3 py-1.5 text-xs font-bold transition ${mode === m ? 'bg-[var(--surface)] shadow' : 'muted'}`}>
+            <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)} className={`rounded-md px-3 py-1.5 text-xs font-bold transition ${mode === m ? 'bg-[var(--surface)] shadow' : 'muted'}`}>
               {m === 'week' ? 'Semaine' : 'Mois'}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="card animate-fade-up overflow-hidden [animation-delay:90ms]">
+      <div className="card hidden animate-fade-up overflow-hidden md:block [animation-delay:90ms]">
         <div className="hairline grid grid-cols-7 border-b">
           {DAYS.map((d) => <div key={d} className="muted px-2 py-2.5 text-center text-xs font-bold uppercase tracking-wider">{d}</div>)}
         </div>
@@ -119,6 +120,14 @@ export default function CalendarPage() {
             );
           })}
         </div>
+      </div>
+      <div className="space-y-3 md:hidden">
+        {events === null ? <LoadingState label="Chargement de votre agenda…" /> : Object.keys(byDay).length === 0 ? <div className="card"><EmptyState title="Un agenda encore libre" description="Aucune réservation pour cette période et ces filtres." /></div> : days.filter(day => byDay[isoDate(day)]?.length).map(day => (
+          <section className="card p-5" key={isoDate(day)}>
+            <h2 className="mb-4 font-semibold capitalize">{day.toLocaleDateString('fr-FR', {weekday:'long', day:'numeric', month:'long'})}{isoDate(day) === today && <span className="chip ml-2">Aujourd’hui</span>}</h2>
+            <div className="space-y-4">{byDay[isoDate(day)].map(event => <article key={event.id} className="flex gap-4 border-l-2 border-brand-300 pl-3"><p className="muted shrink-0 text-xs tabular-nums">{event.heure_debut}<br />{event.heure_fin}</p><div className="min-w-0"><p className="font-semibold">{event.room_name}</p>{event.mine && event.purpose && <p className="muted mt-1 break-words text-sm">{event.purpose}</p>}<span className="chip mt-2">{event.status === 'pending' ? 'En attente' : event.mine ? 'Ma réservation' : 'Occupée'}</span></div></article>)}</div>
+          </section>
+        ))}
       </div>
       <p className="muted mt-3 text-xs">⏳ en attente de validation · le motif n&apos;est visible que pour vos propres réservations.</p>
     </AppShell>
