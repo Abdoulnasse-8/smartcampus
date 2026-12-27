@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import AppShell from '@/components/AppShell';
 import BookingForm, { Draft } from '@/components/BookingForm';
+import { SectionHeading } from '@/components/PageElements';
 import Confetti from '@/components/Confetti';
 import Icon from '@/components/Icon';
 import { useToast } from '@/components/Providers';
@@ -60,22 +61,22 @@ export default function RoomsPage() {
     <AppShell title="Salles" subtitle="Trouvez une salle libre et réservez votre créneau en un clic">
       <Confetti burst={burst} />
 
-      <form onSubmit={search} className="card animate-fade-up grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6">
-        <div className="lg:col-span-1"><label className="label">Date</label>
-          <input type="date" required className="input" value={filters.date} onChange={(e) => setFilters({ ...filters, date: e.target.value })} /></div>
-        <div><label className="label">De</label>
-          <input type="time" required className="input" value={filters.heure_debut} onChange={(e) => setFilters({ ...filters, heure_debut: e.target.value })} /></div>
-        <div><label className="label">À</label>
-          <input type="time" required className="input" value={filters.heure_fin} onChange={(e) => setFilters({ ...filters, heure_fin: e.target.value })} /></div>
-        <div><label className="label">Capacité min.</label>
-          <input type="number" min={0} className="input" placeholder="ex. 30" value={filters.capacity} onChange={(e) => setFilters({ ...filters, capacity: e.target.value })} /></div>
-        <div><label className="label">Bâtiment</label>
-          <select className="input" value={filters.building} onChange={(e) => setFilters({ ...filters, building: e.target.value })}>
+      <form onSubmit={search} className="filter-panel animate-fade-up grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+        <div className="lg:col-span-1"><label htmlFor="room-date" className="label">Date</label>
+          <input id="room-date" type="date" required className="input" value={filters.date} onChange={(e) => setFilters({ ...filters, date: e.target.value })} /></div>
+        <div><label htmlFor="room-start" className="label">De</label>
+          <input id="room-start" type="time" required className="input" value={filters.heure_debut} onChange={(e) => setFilters({ ...filters, heure_debut: e.target.value })} /></div>
+        <div><label htmlFor="room-end" className="label">À</label>
+          <input id="room-end" type="time" required className="input" value={filters.heure_fin} onChange={(e) => setFilters({ ...filters, heure_fin: e.target.value })} /></div>
+        <div><label htmlFor="room-capacity" className="label">Capacité min.</label>
+          <input id="room-capacity" type="number" min={0} className="input" placeholder="ex. 30" value={filters.capacity} onChange={(e) => setFilters({ ...filters, capacity: e.target.value })} /></div>
+        <div><label htmlFor="room-building" className="label">Bâtiment</label>
+          <select id="room-building" className="input" value={filters.building} onChange={(e) => setFilters({ ...filters, building: e.target.value })}>
             <option value="">Tous</option>
             {buildings.map((b) => <option key={b}>{b}</option>)}
           </select></div>
         <div className="flex items-end gap-2">
-          <button type="submit" disabled={searching} className="btn btn-primary flex-1"><Icon name="search" size={15} /> Chercher</button>
+          <button type="submit" disabled={searching} className="btn btn-primary flex-1"><Icon name="search" size={15} /> {searching ? 'Recherche…' : 'Chercher'}</button>
           {available && <button type="button" className="btn" onClick={() => setAvailable(null)} aria-label="Réinitialiser"><Icon name="x" size={15} /></button>}
         </div>
       </form>
@@ -84,6 +85,7 @@ export default function RoomsPage() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_24rem]">
         <section>
+          <SectionHeading title="Les espaces du campus" description={loading ? 'Recherche des salles…' : `${shown.length} salle${shown.length > 1 ? 's' : ''}${available ? ' pour votre créneau' : ' à découvrir'}`} />
           {loading ? (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="skeleton h-36" />)}</div>
           ) : shown.length === 0 ? (
@@ -95,7 +97,7 @@ export default function RoomsPage() {
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {shown.map((r, i) => (
                 <RoomCard key={r.id} room={r} index={i} free={Boolean(available)} selected={r.id === draft.roomId}
-                  onSelect={() => setDraft({ ...draft, roomId: r.id, start: '', end: '' })} />
+                  onSelect={() => setDraft({ ...draft, roomId: r.id, start: available ? filters.heure_debut : '', end: available ? filters.heure_fin : '' })} />
               ))}
             </div>
           )}
@@ -107,7 +109,7 @@ export default function RoomsPage() {
               <>
                 <div className="p-5 text-white" style={{ background: roomGradient(selected.name) }}>
                   <p className="text-xs font-semibold uppercase tracking-widest text-white/75">Réserver</p>
-                  <h2 className="mt-1 text-2xl font-extrabold">{selected.name}</h2>
+                  <h2 className="mt-1 editorial text-3xl">{selected.name}</h2>
                   <p className="mt-1 flex items-center gap-3 text-sm text-white/85">
                     <span className="flex items-center gap-1"><Icon name="users" size={14} /> {selected.capacity} places</span>
                     <span className="flex items-center gap-1"><Icon name="building" size={14} /> {selected.building}</span>
@@ -115,8 +117,8 @@ export default function RoomsPage() {
                 </div>
                 <div className="space-y-5 p-5">
                   <div>
-                    <label className="label">Jour</label>
-                    <input type="date" className="input" min={today()} value={draft.date}
+                    <label htmlFor="booking-date" className="label">Jour</label>
+                    <input id="booking-date" type="date" className="input" min={today()} value={draft.date}
                       onChange={(e) => setDraft({ ...draft, date: e.target.value, start: '', end: '' })} />
                     {draft.date && <p className="muted mt-1.5 text-xs capitalize">{fmtDateLong(draft.date)}</p>}
                   </div>

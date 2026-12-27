@@ -9,12 +9,12 @@ export default function RoomCard({
 }: { room: Room; selected?: boolean; onSelect?: () => void; free?: boolean; index?: number }) {
   return (
     <button
-      type="button" onClick={onSelect}
+      type="button" onClick={onSelect} aria-pressed={Boolean(selected)}
       style={{ animationDelay: `${index * 55}ms` }}
-      className={`card card-hover animate-fade-up w-full overflow-hidden text-left ${selected ? '!border-brand-500 ring-4 ring-brand-500/20' : ''}`}
+      className={`room-select card card-hover animate-fade-up w-full overflow-hidden text-left ${selected ? '!border-brand-500 ring-4 ring-brand-500/20' : ''}`}
     >
-      <div className="relative flex h-20 items-end justify-between p-3 text-white" style={{ background: roomGradient(room.name) }}>
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_85%_0%,rgba(255,255,255,0.35),transparent_60%)]" />
+      <div className="relative flex h-28 items-end justify-between p-3 text-white" style={{ background: roomGradient(room.name) }}>
+        <div className="absolute inset-0 opacity-20 bg-[repeating-linear-gradient(90deg,transparent,transparent_28px,white_29px,transparent_30px)]" />
         <Icon name="door" size={26} className="relative opacity-90" />
         <span className="relative flex items-center gap-1 rounded-full bg-black/25 px-2.5 py-1 text-xs font-bold backdrop-blur">
           <Icon name="users" size={13} /> {room.capacity}

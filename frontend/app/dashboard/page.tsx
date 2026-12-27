@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import AppShell from '@/components/AppShell';
+import { Metric } from '@/components/PageElements';
 import CountUp from '@/components/CountUp';
 import Icon, { IconName } from '@/components/Icon';
 import { useToast } from '@/components/Providers';
@@ -128,18 +129,15 @@ export default function DashboardPage() {
 
   return (
     <AppShell
-      title={`${greeting()}${name ? `, ${name}` : ''} 👋`}
+      title={`${greeting()}${name ? `, ${name}` : ''}`}
       subtitle="Voici un aperçu de vos réservations"
       actions={<Link href="/rooms" className="btn btn-primary"><Icon name="plus" size={16} /> Nouvelle réservation</Link>}
     >
       {/* Statistiques */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {cards.map((c, i) => (
-          <div key={c.label} className="card card-hover animate-fade-up p-4" style={{ animationDelay: `${i * 70}ms` }}>
-            <span className={`grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br text-white shadow-lg ${c.tone}`}><Icon name={c.icon} size={18} /></span>
-            <p className="mt-3 text-3xl font-black tabular-nums">{all ? <CountUp value={c.value} /> : <span className="skeleton inline-block h-8 w-10 align-middle" />}</p>
-            <p className="muted text-xs font-medium">{c.label}</p>
-          </div>
+          <Metric key={c.label} label={c.label} icon={c.icon}
+            value={all ? <CountUp value={c.value} /> : <span className="skeleton inline-block h-8 w-10" />} />
         ))}
       </div>
 
@@ -148,10 +146,10 @@ export default function DashboardPage() {
         <div className="card animate-fade-up relative overflow-hidden p-0 [animation-delay:200ms]">
           {stats.next ? (
             <div className="flex h-full flex-col justify-between p-6 text-white" style={{ background: roomGradient(stats.next.room_name) }}>
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_90%_-10%,rgba(255,255,255,0.4),transparent_55%)]" />
+              <div className="absolute inset-0 pointer-events-none opacity-10 bg-[repeating-linear-gradient(90deg,transparent,transparent_48px,white_49px,transparent_50px)]" />
               <p className="relative text-xs font-bold uppercase tracking-widest text-white/75">Prochaine réservation</p>
               <div className="relative mt-4">
-                <p className="text-4xl font-black tracking-tight">{stats.next.room_name}</p>
+                <p className="editorial text-4xl sm:text-5xl">{stats.next.room_name}</p>
                 <p className="mt-1 text-base capitalize text-white/90">{fmtDateLong(stats.next.date)} · {stats.next.heure_debut}–{stats.next.heure_fin}</p>
                 {stats.next.purpose && <p className="mt-1 text-sm text-white/75">{stats.next.purpose}</p>}
               </div>
@@ -184,7 +182,7 @@ export default function DashboardPage() {
                 <span key={day} title={n ? `${n} réservation${n > 1 ? 's' : ''}` : ''}
                   className={`grid aspect-square place-items-center rounded-md text-[10px] font-semibold tabular-nums ${
                     n >= 2 ? 'bg-brand-600 text-white' : n === 1 ? 'bg-brand-400 text-white' : 'surface-2'
-                  } ${day === today ? 'ring-2 ring-fuchsia-500' : ''}`}>
+                  } ${day === today ? 'ring-2 ring-brand-700' : ''}`}>
                   {i + 1}
                 </span>
               );
@@ -201,7 +199,7 @@ export default function DashboardPage() {
             <p className="muted text-xs">{total} réservation{total > 1 ? 's' : ''}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <select className="input !w-auto" value={filters.status} onChange={(e) => { setPage(1); setFilters({ ...filters, status: e.target.value }); }}>
+            <select aria-label="Filtrer par statut" className="input !w-auto" value={filters.status} onChange={(e) => { setPage(1); setFilters({ ...filters, status: e.target.value }); }}>
               <option value="">Tous les statuts</option>
               <option value="pending">En attente</option><option value="approved">Validées</option>
               <option value="rejected">Refusées</option><option value="cancelled">Annulées</option>
@@ -217,33 +215,33 @@ export default function DashboardPage() {
           <p className="muted p-10 text-center text-sm">Aucune réservation ne correspond à ces filtres.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="workspace-table">
               <thead className="muted text-xs uppercase tracking-wider">
-                <tr><th className="px-4 py-3 font-semibold">Salle</th><th className="px-4 py-3 font-semibold">Date</th><th className="px-4 py-3 font-semibold">Horaire</th><th className="hidden px-4 py-3 font-semibold md:table-cell">Motif</th><th className="px-4 py-3 font-semibold">Statut</th><th /></tr>
+                <tr><th className="px-4 py-3 font-semibold">Salle</th><th className="px-4 py-3 font-semibold">Date</th><th className="px-4 py-3 font-semibold">Horaire</th><th className="px-4 py-3 font-semibold">Motif</th><th className="px-4 py-3 font-semibold">Statut</th><th><span className="sr-only">Actions</span></th></tr>
               </thead>
               <tbody>
                 {rows.map((b) => editing?.id === b.id ? (
                   <tr key={b.id} className="hairline border-t bg-brand-500/5">
-                    <td className="px-4 py-3 font-bold">{b.room_name}</td>
-                    <td className="px-2 py-2"><input type="date" className="input" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} /></td>
-                    <td className="px-2 py-2"><div className="flex gap-1">
-                      <input type="time" className="input" value={draft.heure_debut} onChange={(e) => setDraft({ ...draft, heure_debut: e.target.value })} />
-                      <input type="time" className="input" value={draft.heure_fin} onChange={(e) => setDraft({ ...draft, heure_fin: e.target.value })} /></div></td>
-                    <td className="hidden px-2 py-2 md:table-cell"><input className="input" maxLength={200} value={draft.purpose} onChange={(e) => setDraft({ ...draft, purpose: e.target.value })} /></td>
-                    <td />
-                    <td className="space-x-2 whitespace-nowrap px-4 py-3 text-right">
+                    <td data-label="Salle" className="px-4 py-3 font-bold">{b.room_name}</td>
+                    <td data-label="Date" className="px-2 py-2"><input type="date" aria-label="Date de la réservation" className="input" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} /></td>
+                    <td data-label="Horaire" className="px-2 py-2"><div className="flex gap-1">
+                      <input type="time" aria-label="Heure de début" className="input" value={draft.heure_debut} onChange={(e) => setDraft({ ...draft, heure_debut: e.target.value })} />
+                      <input type="time" aria-label="Heure de fin" className="input" value={draft.heure_fin} onChange={(e) => setDraft({ ...draft, heure_fin: e.target.value })} /></div></td>
+                    <td data-label="Motif" className="px-2 py-2"><input aria-label="Motif" className="input" maxLength={200} value={draft.purpose} onChange={(e) => setDraft({ ...draft, purpose: e.target.value })} /></td>
+                    <td data-label="Statut" />
+                    <td data-label="Actions" className="space-x-2 whitespace-nowrap px-4 py-3 text-right">
                       <button onClick={saveEdit} className="btn btn-primary btn-sm">Enregistrer</button>
                       <button onClick={() => setEditing(null)} className="btn btn-sm">Annuler</button>
                     </td>
                   </tr>
                 ) : (
                   <tr key={b.id} className="hairline border-t transition hover:bg-[var(--surface-2)]">
-                    <td className="px-4 py-3"><span className="flex items-center gap-2.5 font-bold"><span className="h-6 w-1.5 rounded-full" style={{ background: roomGradient(b.room_name) }} />{b.room_name}</span></td>
-                    <td className="px-4 py-3 tabular-nums">{b.date}</td>
-                    <td className="px-4 py-3 tabular-nums">{b.heure_debut} – {b.heure_fin}</td>
-                    <td className="muted hidden max-w-48 truncate px-4 py-3 md:table-cell">{b.purpose || '—'}</td>
-                    <td className="px-4 py-3"><StatusBadge status={b.status as BookingStatus} /></td>
-                    <td className="space-x-2 whitespace-nowrap px-4 py-3 text-right">
+                    <td data-label="Salle" className="px-4 py-3"><span className="flex items-center gap-2.5 font-bold"><span className="h-6 w-1.5 rounded-full" style={{ background: roomGradient(b.room_name) }} />{b.room_name}</span></td>
+                    <td data-label="Date" className="px-4 py-3 tabular-nums">{b.date}</td>
+                    <td data-label="Horaire" className="px-4 py-3 tabular-nums">{b.heure_debut} – {b.heure_fin}</td>
+                    <td data-label="Motif" className="muted px-4 py-3">{b.purpose || '—'}</td>
+                    <td data-label="Statut" className="px-4 py-3"><StatusBadge status={b.status as BookingStatus} /></td>
+                    <td data-label="Actions" className="space-x-2 whitespace-nowrap px-4 py-3 text-right">
                       {(b.status === 'pending' || b.status === 'approved') && (<>
                         {b.status === 'approved' && !b.checked_in_at && <button className="btn btn-sm" onClick={() => showCheckInQr(b.id)}>QR arrivée</button>}
                         {b.checked_in_at && <span className="text-xs font-semibold text-emerald-600">Arrivée enregistrée</span>}
@@ -271,7 +269,7 @@ export default function DashboardPage() {
           <div className="card w-full max-w-sm p-6 text-center">
             <h2 className="text-lg font-extrabold">QR d’arrivée</h2>
             <p className="muted mt-1 text-sm">À présenter au personnel. Valable uniquement autour du début du créneau.</p>
-            <svg className="mx-auto mt-4 h-64 w-64" viewBox={`0 0 ${checkInQr.matrix.length + 8} ${checkInQr.matrix.length + 8}`} role="img" aria-label="QR code à usage unique" shapeRendering="crispEdges">
+            <svg className="mx-auto mt-4 aspect-square w-full max-w-64" viewBox={`0 0 ${checkInQr.matrix.length + 8} ${checkInQr.matrix.length + 8}`} role="img" aria-label="QR code à usage unique" shapeRendering="crispEdges">
               <rect width="100%" height="100%" fill="white" />
               <path fill="black" d={checkInQr.matrix.flatMap((row, y) => row.flatMap((dark, x) => dark ? [`M${x + 4} ${y + 4}h1v1h-1z`] : [])).join(' ')} />
             </svg>

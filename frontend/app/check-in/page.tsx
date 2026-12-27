@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import Icon from '@/components/Icon';
 import AppShell from '@/components/AppShell';
 import { api } from '@/lib/api';
 
@@ -24,10 +26,12 @@ export default function CheckInPage() {
   }, []);
 
   return (
-    <AppShell title="Check-in de réservation" subtitle="Validation d’arrivée par un membre du personnel">
+    <AppShell title="Confirmer une arrivée" subtitle="Validation d’arrivée par un membre du personnel">
       <div className={`card mx-auto max-w-xl p-8 text-center ${result.state === 'success' ? 'border-emerald-500/40' : ''}`}>
-        <p className="text-lg font-bold">{result.message}</p>
+        <span className="empty-icon mb-5"><Icon name={result.state === 'success' ? 'check' : result.state === 'error' ? 'x' : 'clock'} size={26} /></span>
+        <p role={result.state === 'error' ? 'alert' : 'status'} className="text-lg font-bold">{result.message}</p>
         {result.state === 'loading' && <p className="muted mt-2 text-sm">Le QR est vérifié auprès de SmartCampus.</p>}
+        {result.state !== 'loading' && <Link href="/dashboard" className="btn mt-6">Retour à mon espace</Link>}
       </div>
     </AppShell>
   );

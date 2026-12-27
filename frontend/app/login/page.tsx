@@ -9,11 +9,6 @@ import { useToast } from '@/components/Providers';
 import { api, errorMessage, saveSession } from '@/lib/api';
 import type { LoginResponse } from '@/lib/types';
 
-const DEMOS = [
-  { label: 'Étudiant', email: 'etudiant@smartcampus.com' },
-  { label: 'Admin', email: 'admin@smartcampus.com' },
-];
-
 export default function LoginPage() {
   const router = useRouter();
   const toast = useToast();
@@ -42,7 +37,7 @@ export default function LoginPage() {
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label htmlFor="email" className="label">Email</label>
-          <input id="email" type="email" required autoComplete="email" className="input" placeholder="prenom.nom@campus.fr"
+          <input id="email" type="email" required autoComplete="email" className="input" placeholder="vous@universite.ma"
             value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
         <div>
@@ -62,18 +57,6 @@ export default function LoginPage() {
           Mot de passe oublié ?
         </Link>
       </p>
-      <div className="mt-6 rounded-xl surface-2 p-3.5">
-        <p className="muted mb-2 text-xs font-semibold uppercase tracking-wider">Comptes de démonstration</p>
-        <div className="flex gap-2">
-          {DEMOS.map((d) => (
-            <button key={d.email} type="button" className="btn btn-sm flex-1"
-              onClick={() => { setEmail(d.email); setPassword('password123'); }}>
-              {d.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
       <p className="muted mt-6 text-center text-sm">
         Pas encore de compte ?{' '}
         <Link href="/register" className="font-semibold text-brand-600 hover:underline dark:text-brand-300">Créer un compte</Link>
