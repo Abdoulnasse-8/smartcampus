@@ -1,9 +1,15 @@
 const config = require('./config');
 const { init, close } = require('./db');
 const app = require('./app');
+const { expireNoShows } = require('./services/noShows');
 
 async function main() {
   await init();
+  await expireNoShows();
+  const noShowTimer = setInterval(() => {
+    expireNoShows().catch(err => console.error('[NO-SHOW] sweep failed:', err.message));
+  }, 60_000);
+  noShowTimer.unref();
   console.log(
     `Base de données : ${config.DB_DRIVER === 'postgres' ? 'PostgreSQL' : 'SQLite (' + config.DB_PATH + ')'}`
   );

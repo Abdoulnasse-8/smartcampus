@@ -9,8 +9,12 @@ export function hueOf(text: string): number {
 }
 
 export function roomGradient(name: string): string {
-  const h = hueOf(name);
-  return `linear-gradient(135deg, hsl(${h} 72% 46%), hsl(${(h + 45) % 360} 78% 40%))`;
+  const palettes = [
+    ['#244f3d', '#3d7056'], ['#575240', '#777051'],
+    ['#36535c', '#53737a'], ['#694a3b', '#8b6752'],
+  ];
+  const [a, b] = palettes[hueOf(name) % palettes.length];
+  return `linear-gradient(125deg, ${a}, ${b})`;
 }
 
 export function initials(nameOrEmail?: string): string {

@@ -7,6 +7,34 @@ const router = express.Router();
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{2}:\d{2}$/;
 
+// Propose le premier créneau libre proche, sans réserver automatiquement.
+router.get('/next-available', requireAuth, async (req, res, next) => {
+  try {
+    const rooms = await all('SELECT id, name, capacity, building FROM rooms WHERE is_active = 1 ORDER BY name');
+    const now = new Date();
+    const today = now.toISOString().slice(0, 10);
+    const startHour = Math.max(8, Math.min(16, now.getHours() + (now.getMinutes() ? 1 : 0)));
+    for (let day = 0; day < 7; day += 1) {
+      const date = new Date(`${today}T00:00:00.000Z`);
+      date.setUTCDate(date.getUTCDate() + day);
+      const iso = date.toISOString().slice(0, 10);
+      for (let hour = day === 0 ? startHour : 8; hour < 17; hour += 1) {
+        const from = `${String(hour).padStart(2, '0')}:00`;
+        const to = `${String(hour + 1).padStart(2, '0')}:00`;
+        const free = await all(
+          `SELECT r.id, r.name, r.capacity, r.building FROM rooms r
+           WHERE r.is_active = 1 AND NOT EXISTS (
+             SELECT 1 FROM bookings b WHERE b.room_id = r.id AND b.date = ?
+             AND b.status IN ('pending', 'approved') AND b.heure_debut < ? AND b.heure_fin > ?
+           ) ORDER BY r.capacity, r.name LIMIT 1`, [iso, to, from]
+        );
+        if (free.length) return res.json({ ...free[0], date: iso, heure_debut: from, heure_fin: to });
+      }
+    }
+    return res.json(null);
+  } catch (err) { return next(err); }
+});
+
 // Salles sans réservation sur le créneau demandé (SC-11)
 // Déclaré avant les routes à paramètre pour ne pas être capturé par /:id
 router.get('/available', requireAuth, async (req, res, next) => {

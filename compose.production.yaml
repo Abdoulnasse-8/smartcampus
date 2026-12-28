@@ -1,0 +1,43 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    env_file: /etc/smartcampus/database.env
+    volumes:
+      - smartcampus-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  api:
+    image: ghcr.io/abdoulnasse-8/smartcampus-api:${IMAGE_TAG:-latest}
+    env_file: /etc/smartcampus/app.env
+    environment:
+      DB_DRIVER: postgres
+      PORT: "8080"
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in app.env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:8080/api/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 15s
+    restart: unless-stopped
+
+  frontend:
+    image: ghcr.io/abdoulnasse-8/smartcampus-frontend:${IMAGE_TAG:-latest}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  smartcampus-db-data:
+
