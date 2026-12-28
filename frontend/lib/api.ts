@@ -40,7 +40,7 @@ export function logout() {
   document.cookie = 'token=; path=/; max-age=0';
 }
 
-export function currentUser(): { role?: string; name?: string; email?: string } | null {
+export function currentUser(): { id?: number; role?: string; name?: string; email?: string } | null {
   if (typeof window === 'undefined') return null;
   try {
     return JSON.parse(localStorage.getItem(USER_KEY) || 'null');

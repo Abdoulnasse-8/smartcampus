@@ -1,0 +1,5 @@
+---
+- name: Vérifier puis recharger Nginx
+  ansible.builtin.shell: nginx -t && systemctl reload nginx
+  changed_when: true
+

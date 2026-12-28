@@ -1,7 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const { get, run } = require('../db');
-const { requireAuth } = require('../middleware/auth');
+const { get, run, all } = require('../db');
+const { requireAuth, requireRole } = require('../middleware/auth');
 const { validateProfile } = require('../services/authService');
 
 const router = express.Router();
@@ -47,6 +47,32 @@ router.put('/me', requireAuth, async (req, res, next) => {
     if (err.statusCode) return res.status(err.statusCode).json({ error: err.message });
     return next(err);
   }
+});
+
+router.get('/', requireAuth, requireRole('admin'), async (req, res, next) => {
+  try {
+    res.json(await all(`SELECT ${PUBLIC_FIELDS} FROM users ORDER BY email`));
+  } catch (err) { next(err); }
+});
+
+router.patch('/:id', requireAuth, requireRole('admin'), async (req, res, next) => {
+  const id = Number(req.params.id);
+  const { role, is_active } = req.body || {};
+  if (!Number.isSafeInteger(id) || id < 1 || (role === undefined && is_active === undefined)
+      || (role !== undefined && !['student', 'staff', 'admin'].includes(role))
+      || (is_active !== undefined && ![0, 1].includes(is_active))) {
+    return res.status(400).json({ error: 'Identifiant, rôle ou état invalide' });
+  }
+  if (id === req.user.id) {
+    return res.status(403).json({ error: 'Impossible de modifier vos propres droits' });
+  }
+  try {
+    await run('UPDATE users SET role = COALESCE(?, role), is_active = COALESCE(?, is_active) WHERE id = ?',
+      [role ?? null, is_active ?? null, id]);
+    const user = await get(`SELECT ${PUBLIC_FIELDS} FROM users WHERE id = ?`, [id]);
+    if (!user) return res.status(404).json({ error: 'Utilisateur inexistant' });
+    res.json(user);
+  } catch (err) { next(err); }
 });
 
 module.exports = router;

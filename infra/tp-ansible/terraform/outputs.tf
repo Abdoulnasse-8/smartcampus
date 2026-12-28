@@ -3,3 +3,7 @@ output "inventaire" {
     noeuds = local.noeuds
   })
 }
+
+output "inventaire_docker" {
+  value = join("\n", concat(["[web]"], keys(local.noeuds)))
+}

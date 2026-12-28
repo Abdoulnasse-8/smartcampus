@@ -41,6 +41,104 @@ afterAll(async () => {
   await close();
 });
 
+test('SC-30 : notifications au propriétaire, sans envoi externe', async () => {
+  const email = 'notifications@campus.com';
+  await request(app).post('/api/auth/register').send({ name: 'Notifications', email, password: 'password123' }).expect(201);
+  const owner = await login(email);
+  const config = require('../src/config');
+  const original = { RESEND_API_KEY: config.RESEND_API_KEY, MAIL_FROM: config.MAIL_FROM };
+  const send = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true });
+  const warning = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    Object.assign(config, { RESEND_API_KEY: 'fake', MAIL_FROM: 'test@example.org' });
+    const { body: first } = await book(owner, slot(2, '2038-01-05')).expect(201);
+    await request(app).delete('/api/bookings/' + first.id).set(auth(admin)).expect(200);
+    const { body: room } = await request(app).post('/api/rooms').set(auth(admin))
+      .send({ name: 'Salle mail', capacity: 10, requires_approval: true }).expect(201);
+    const { body: second } = await book(owner, slot(room.id, '2038-01-06')).expect(201);
+    for (const status of ['approved', 'rejected']) {
+      await request(app).patch('/api/bookings/' + second.id + '/status').set(auth(admin)).send({ status }).expect(200);
+    }
+    const messages = send.mock.calls.map(([, options]) => JSON.parse(options.body));
+    expect(messages.every(m => m.to[0] === email)).toBe(true);
+    expect(messages.map(m => m.subject)).toEqual([/confirmée/, /annulée/, /attente/, /validée/, /refusée/]
+      .map(pattern => expect.stringMatching(pattern)));
+    send.mockResolvedValueOnce({ ok: false });
+    const { body: third } = await book(owner, slot(2, '2038-01-07')).expect(201);
+    expect(warning).toHaveBeenCalledTimes(1);
+    await request(app).delete('/api/bookings/' + third.id).set(auth(admin)).expect(200);
+  } finally {
+    Object.assign(config, original);
+    send.mockRestore();
+    warning.mockRestore();
+  }
+});
+
+test('SC-31 : accès, mois bissextile, demandes et durée validée', async () => {
+  const path = '/api/stats/occupancy?month=2036-02';
+  await request(app).get(path).set(auth(student)).expect(403);
+  await request(app).get('/api/stats/occupancy?month=2036-13').set(auth(admin)).expect(400);
+  const { body } = await book(admin, slot(2, '2036-02-29')).expect(201);
+  await run("UPDATE bookings SET status = 'approved' WHERE id = ?", [body.id]);
+  await book(admin, slot(2, '2036-02-28')).expect(201);
+  await run("UPDATE bookings SET status = 'cancelled' WHERE date = ?", ['2036-02-28']);
+  const { body: stats } = await request(app).get(path).set(auth(admin)).expect(200);
+  expect(stats.daily).toHaveLength(29);
+  expect(stats.daily.slice(-2)).toEqual([1, 1]);
+  expect(stats.rooms[0]).toMatchObject({ id: 2, requests: 2 });
+  expect(stats.booked).toBe(60);
+  expect(stats.occupancy).toBeCloseTo(6000 / stats.available);
+});
+
+test('SC-26 : une série hebdomadaire réservée au personnel est créée intégralement', async () => {
+  const email = 'personnel-serie@campus.com';
+  await request(app).post('/api/auth/register')
+    .send({ name: 'Personnel Série', email, password: 'password123' }).expect(201);
+  const accounts = await request(app).get('/api/users').set(auth(admin)).expect(200);
+  const user = accounts.body.find(u => u.email === email);
+  await request(app).patch('/api/users/' + user.id).set(auth(admin)).send({ role: 'staff' }).expect(200);
+  const staff = await login(email);
+
+  await request(app).post('/api/bookings/recurring').set(auth(student))
+    .send({ room_id: 2, date: '2040-05-07', heure_debut: '10:00',
+      heure_fin: '11:00', occurrences: 3 }).expect(403);
+  const created = await request(app).post('/api/bookings/recurring').set(auth(staff))
+    .send({ room_id: 2, date: '2040-05-07', heure_debut: '10:00',
+      heure_fin: '11:00', purpose: 'Cours récurrent', occurrences: 3 }).expect(201);
+  expect(created.body.bookings.map(b => b.date)).toEqual([
+    '2040-05-07', '2040-05-14', '2040-05-21',
+  ]);
+  expect(new Set(created.body.bookings.map(b => b.recurrence_id))).toEqual(new Set([created.body.recurrence_id]));
+});
+
+test('SC-26 : un conflit annule toute la série sans réserver ses autres semaines', async () => {
+  await book(admin, slot(2, '2041-06-10')).expect(201);
+  const existing = await request(app).get('/api/bookings?all=1&from=2041-06-10&to=2041-06-10').set(auth(admin));
+  const email = 'personnel-conflit@campus.com';
+  await request(app).post('/api/auth/register')
+    .send({ name: 'Personnel Conflit', email, password: 'password123' }).expect(201);
+  const accounts = await request(app).get('/api/users').set(auth(admin)).expect(200);
+  const user = accounts.body.find(u => u.email === email);
+  await request(app).patch('/api/users/' + user.id).set(auth(admin)).send({ role: 'staff' }).expect(200);
+  const staff = await login(email);
+  await request(app).post('/api/bookings/recurring').set(auth(staff))
+    .send({ room_id: 2, date: '2041-06-03', heure_debut: '09:30',
+      heure_fin: '10:30', occurrences: 2 }).expect(409);
+  const rows = await request(app).get('/api/bookings?from=2041-06-03&to=2041-06-10')
+    .set(auth(staff)).expect(200);
+  expect(rows.body).toHaveLength(0);
+});
+
+test('SC-33 : export CSV réservé aux administrateurs', async () => {
+  const path = '/api/bookings/export.csv';
+  await request(app).get(path).expect(401);
+  await request(app).get(path).set(auth(student)).expect(403);
+  await book(admin, slot(2, '2035-04-03', '09:00', '10:00', { purpose: '=1;"équipe"' })).expect(201);
+  const res = await request(app).get(path).set(auth(admin)).expect(200).expect('Content-Type', /text\/csv/);
+  expect(res.text).toContain(`"'=1;""équipe"""`);
+  expect(res.headers['content-disposition']).toContain('reservations.csv');
+});
+
 describe('Règles métier (SC-27)', () => {
   test('refuse hors horaires d\'ouverture (422)', async () => {
     expect((await book(student, slot(2, '2032-01-05', '06:00', '07:00'))).status).toBe(422);
