@@ -1,8 +1,20 @@
 server {
     listen 80 default_server;
     listen [::]:80 default_server;
-    server_name _;
+    server_name smartcampus.abdoul-nasser.me;
 
+{% if nginx_certificate.stat.exists %}
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name smartcampus.abdoul-nasser.me;
+    ssl_certificate /etc/letsencrypt/live/smartcampus.abdoul-nasser.me/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/smartcampus.abdoul-nasser.me/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+{% endif %}
     client_max_body_size 10m;
 
     location / {
@@ -14,4 +26,3 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 }
-
