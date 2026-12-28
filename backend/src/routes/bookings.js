@@ -159,14 +159,15 @@ router.get('/', requireAuth, async (req, res, next) => {
     const total = await get(`SELECT COUNT(*) AS c FROM bookings b ${clause}`, params);
     const bookings = await all(
       `SELECT b.id, b.user_id, b.room_id, b.date, b.heure_debut, b.heure_fin, b.purpose, b.status, b.checked_in_at,
-              b.created_at, r.name AS room_name, r.capacity, r.building, u.email AS user_email
+              b.created_at, r.name AS room_name, r.capacity, r.building, u.email AS user_email, u.role AS user_role
        FROM bookings b
        JOIN rooms r ON r.id = b.room_id
        JOIN users u ON u.id = b.user_id
        ${clause}
-       ORDER BY b.date DESC, b.heure_debut DESC, b.id DESC
+       ORDER BY CASE WHEN ? = '1' AND b.status = 'pending' AND u.role = 'staff' THEN 0 ELSE 1 END,
+                b.date DESC, b.heure_debut DESC, b.id DESC
        LIMIT ? OFFSET ?`,
-      [...params, limit, (page - 1) * limit]
+      [...params, req.query.all === '1' ? '1' : '0', limit, (page - 1) * limit]
     );
     res.set('X-Total-Count', String(Number(total.c)));
     res.set('X-Page', String(page));
