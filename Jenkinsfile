@@ -41,7 +41,7 @@ pipeline {
                 }
                 // Artefact de la phase CI (analogue du .jar Maven), point
                 // d'entree du futur TP Docker.
-                sh 'tar --exclude=node_modules -czf smartcampus-build.tar.gz backend frontend'
+                sh 'tar --exclude=node_modules --exclude=backend/coverage --exclude=.env --exclude=".env.*" -czf smartcampus-build.tar.gz backend frontend'
             }
         }
 
@@ -51,7 +51,26 @@ pipeline {
                     // Pour simuler un echec CI volontaire, modifiez la ligne
                     // marquee [CI-FAIL] dans backend/tests/auth.test.js
                     // (ex: expect(res.status).toBe(500)).
-                    sh 'npm test'
+                    dir('coverage') {
+                        deleteDir()
+                    }
+                    sh 'npm run test:ci'
+                }
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'backend/coverage/**', allowEmptyArchive: true
+                }
+            }
+        }
+
+        stage('Dependency audit') {
+            steps {
+                dir('backend') {
+                    sh 'npm audit --omit=dev --audit-level=high'
+                }
+                dir('frontend') {
+                    sh 'npm audit --omit=dev --audit-level=high'
                 }
             }
         }
@@ -65,6 +84,21 @@ pipeline {
             steps {
                 sh 'docker build -f backend/Dockerfile -t smartcampus:1.0 -t smartcampus:${BUILD_NUMBER} .'
                 sh 'docker build -t smartcampus-front:v1 frontend'
+            }
+        }
+
+        // Deployment stays opt-in and runs only on main, on a Jenkins agent
+        // configured with Docker Compose and access to the intended demo host.
+        stage('Deploy Compose') {
+            when {
+                allOf {
+                    branch 'main'
+                    expression { env.COMPOSE_DEPLOY == 'true' }
+                }
+            }
+            steps {
+                sh 'docker compose up -d --build'
+                sh 'docker compose ps'
             }
         }
     }

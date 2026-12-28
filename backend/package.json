@@ -6,13 +6,19 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "jest --forceExit --detectOpenHandles"
+    "test": "jest --forceExit --detectOpenHandles",
+    "test:ci": "jest --runInBand --coverage --json --outputFile=coverage/tests.json"
   },
-  "keywords": ["smartcampus", "api", "express", "sqlite"],
+  "keywords": [
+    "smartcampus",
+    "api",
+    "express",
+    "sqlite"
+  ],
   "license": "MIT",
   "dependencies": {
     "bcryptjs": "^2.4.3",
-    "better-sqlite3": "^11.7.0",
+    "better-sqlite3": "^12.11.1",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
@@ -25,6 +31,21 @@
   },
   "jest": {
     "testEnvironment": "node",
-    "testMatch": ["**/tests/**/*.test.js"]
+    "collectCoverageFrom": ["src/**/*.js"],
+    "coverageReporters": ["text-summary", "json-summary", "html"],
+    "coverageThreshold": {
+      "global": {
+        "branches": 70,
+        "functions": 70,
+        "lines": 70,
+        "statements": 70
+      }
+    },
+    "testMatch": [
+      "**/tests/**/*.test.js"
+    ]
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true
   }
 }

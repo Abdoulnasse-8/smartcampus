@@ -1,20 +1,30 @@
-FROM node:22-slim 
-
-WORKDIR /frontend 
-
-COPY package*.json ./
-
+FROM node:22-bookworm-slim AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
 RUN npm ci
-#npm ci:clean install,package.json and package lock needs to have the same dependencies 
-#while npm install can update package lock but npmci return an error   
+
+FROM node:22-bookworm-slim AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-#why we use the first copy if we'll copoy everything anyway 
-#because docker uses caching if there's no change in package.json it'll pass directly to copy the code changes 
+ARG API_URL=http://api:8080
+ENV API_URL=${API_URL} \
+    NEXT_TELEMETRY_DISABLED=1
+RUN npm run build
 
+FROM node:22-bookworm-slim AS runtime
+LABEL org.opencontainers.image.source="https://github.com/Abdoulnasse-8/smartcampus"
+ENV NODE_ENV=production \
+    HOSTNAME=0.0.0.0 \
+    PORT=3000
+WORKDIR /app
+
+RUN groupadd --system --gid 1001 nextjs \
+ && useradd --system --uid 1001 --gid nextjs nextjs
+COPY --from=builder --chown=nextjs:nextjs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nextjs /app/.next/static ./.next/static
+COPY --from=builder --chown=nextjs:nextjs /app/public ./public
+
+USER nextjs
 EXPOSE 3000
-
-CMD ["npm", "run", "dev", "--", "--hostname", "0.0.0.0"]
-
-#react is a js library it makes u devide interface into reusable component 
-#while next.js :is a react framework with additional features like:
-    #pages routing #backend api endpoints #
+CMD ["node", "server.js"]
