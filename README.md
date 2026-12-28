@@ -111,12 +111,7 @@ npm run dev      # http://localhost:3000
 
 Le frontend proxie `/api/*` vers `http://localhost:8080` (modifiable via `API_URL`).
 
-### Comptes de démo (seed)
 
-| Email                      | Mot de passe  | Rôle    |
-| -------------------------- | ------------- | ------- |
-| `admin@smartcampus.com`    | `password123` | admin   |
-| `etudiant@smartcampus.com` | `password123` | student |
 
 ## Tests & CI
 
