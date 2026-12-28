@@ -1,7 +1,6 @@
 'use client';
 
 import Icon from '@/components/Icon';
-import { roomGradient } from '@/lib/design';
 import type { Room } from '@/lib/types';
 
 export default function RoomCard({
@@ -13,7 +12,7 @@ export default function RoomCard({
       style={{ animationDelay: `${index * 55}ms` }}
       className={`room-select card card-hover animate-fade-up w-full overflow-hidden text-left ${selected ? '!border-brand-500 ring-4 ring-brand-500/20' : ''}`}
     >
-      <div className="relative flex h-28 items-end justify-between p-3 text-white" style={{ background: roomGradient(room.name) }}>
+      <div className="relative flex h-36 items-end justify-between bg-cover bg-center p-3 text-white" style={{ backgroundImage: `linear-gradient(0deg, rgb(15 30 27 / 65%), rgb(15 30 27 / 4%)), url(/rooms/${["classroom", "collaboration", "computer-lab", "meeting", "library", "seminar"][Math.abs(room.id) % 6]}.webp)` }}>
         <div className="absolute inset-0 opacity-20 bg-[repeating-linear-gradient(90deg,transparent,transparent_28px,white_29px,transparent_30px)]" />
         <Icon name="door" size={26} className="relative opacity-90" />
         <span className="relative flex items-center gap-1 rounded-full bg-black/25 px-2.5 py-1 text-xs font-bold backdrop-blur">

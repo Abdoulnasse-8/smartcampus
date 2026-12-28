@@ -43,6 +43,7 @@ export default function DashboardPage() {
   const [editing, setEditing] = useState<Booking | null>(null);
   const [draft, setDraft] = useState({ date: '', heure_debut: '', heure_fin: '', purpose: '' });
   const [checkInQr, setCheckInQr] = useState<{ id: number; url: string; matrix: boolean[][] } | null>(null);
+  const [suggestion, setSuggestion] = useState<{ id: number; name: string; building: string; date: string; heure_debut: string; heure_fin: string } | null>(null);
 
   useEffect(() => setName((currentUser()?.name ?? '').split(' ')[0]), []);
 
@@ -68,6 +69,7 @@ export default function DashboardPage() {
 
   useEffect(() => { loadAll(); }, [loadAll]);
   useEffect(() => { loadPage(); }, [loadPage]);
+  useEffect(() => { api.get('/rooms/next-available').then(({ data }) => setSuggestion(data)).catch(() => setSuggestion(null)); }, []);
 
   const reload = () => { loadAll(); loadPage(); };
 
@@ -190,6 +192,8 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+
+      {suggestion && <Link href="/rooms" className="card card-hover mt-5 flex flex-wrap items-center justify-between gap-4 p-5"><div><p className="eyebrow text-brand-700">Votre prochain créneau libre</p><p className="mt-1 font-semibold">{suggestion.name} · {fmtDateLong(suggestion.date)} · {suggestion.heure_debut}–{suggestion.heure_fin}</p><p className="muted text-sm">{suggestion.building} · dans les 7 prochains jours</p></div><span className="btn btn-primary btn-sm">Explorer les salles</span></Link>}
 
       {/* Historique */}
       <section className="card animate-fade-up mt-5 p-0 [animation-delay:320ms]">
