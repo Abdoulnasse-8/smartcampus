@@ -86,9 +86,9 @@ export default function AdminBookingsPage() {
               <tr><th className="px-4 py-3 font-semibold">Utilisateur</th><th className="px-4 py-3 font-semibold">Salle</th><th className="px-4 py-3 font-semibold">Créneau</th><th className="px-4 py-3 font-semibold">Motif</th><th className="px-4 py-3 font-semibold">Statut</th><th><span className="sr-only">Actions</span></th></tr>
             </thead>
             <tbody>
-              {bookings.map((b) => (
+              {[...bookings].sort((a, b) => status === 'pending' ? Number(b.user_role === 'staff') - Number(a.user_role === 'staff') : 0).map((b) => (
                 <tr key={b.id} className="hairline border-t transition hover:bg-[var(--surface-2)]">
-                  <td data-label="Utilisateur" className="muted px-4 py-3">{b.user_email}</td>
+                  <td data-label="Utilisateur" className="muted px-4 py-3">{b.user_email}{b.user_role === "staff" && <span className="chip ml-2">Personnel · priorité d’examen</span>}</td>
                   <td data-label="Salle" className="px-4 py-3"><span className="flex items-center gap-2.5 font-bold"><span className="h-6 w-1.5 rounded-full" style={{ background: roomGradient(b.room_name) }} />{b.room_name}</span></td>
                   <td data-label="Créneau" className="px-4 py-3 tabular-nums">{b.date} · {b.heure_debut}–{b.heure_fin}</td>
                   <td data-label="Motif" className="muted px-4 py-3">{b.purpose || '—'}</td>
