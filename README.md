@@ -1,179 +1,94 @@
 # SmartCampus
 
-## Démarrage local sous Ubuntu et Windows
+**Réservation de salles universitaires · Projet DevOps**
 
-Utilisez Node.js 22 dans les deux terminaux. Sous Ubuntu avec nvm,
-exécutez `nvm install` puis `nvm use` à la racine du dépôt.
-Vérifiez avec `node -v` et `npm -v`. Chaque système doit installer ses
-propres modules, car SQLite utilise un composant natif.
+Université Sultan Moulay Slimane — École Nationale des Sciences Appliquées de Khouribga
 
-Dans le premier terminal, depuis la racine du dépôt, lancez l’API avec SQLite.
+[**Rapport final (PDF, 47 pages)**](docs/Rapport-SmartCampus.pdf) · [Application sur Azure](https://smartcampus.abdoul-nasser.me/) · [Contrat OpenAPI](docs/openapi.yaml) · [Déploiement AKS](https://github.com/MohammedBentimzal/smart-campus-project-)
+
+SmartCampus aide les étudiants et les enseignants à trouver une salle disponible, à la réserver et à confirmer leur arrivée. L’administration traite les demandes soumises à validation et suit l’occupation des locaux.
+
+## Parcours de démonstration
+
+| Étape | Action | Résultat attendu |
+| --- | --- | --- |
+| 1 · Étudiant | Consulter le prochain créneau proposé, puis filtrer les salles par date et capacité. | Les salles disponibles apparaissent avec leurs équipements. |
+| 2 · Réservation | Choisir une salle soumise à validation et envoyer la demande. | La réservation apparaît dans l’historique avec le statut « En attente ». |
+| 3 · Administration | Ouvrir les demandes en attente et valider la réservation. | Le titulaire retrouve la décision dans ses notifications. |
+| 4 · Présence | Présenter le QR code au personnel ou à un administrateur. | La confirmation enregistre l’arrivée. Le même code ne peut plus servir. |
+
+Le personnel peut réserver chaque semaine sur 2 à 12 occurrences. Un conflit empêche la création de toute la série. Pour les demandes en attente, la priorité du personnel détermine l’ordre d’examen. La décision reste à l’administrateur.
+
+## Deux déploiements sur Azure
+
+Le rapport retrace le travail en six sprints dans Jira et compare deux façons de livrer le même produit.
+
+| | A · Kubernetes et GitOps | B · Machine virtuelle et Compose |
+| --- | --- | --- |
+| Infrastructure | Terraform et Azure Kubernetes Service en Belgique centrale | Terraform et VM Ubuntu en Espagne centrale |
+| Intégration | Jenkins exécute les tests et construit les images Docker. | GitHub Actions teste l’application et construit les images Docker. |
+| Registre | Azure Container Registry (ACR) | GitHub Container Registry (GHCR) |
+| Livraison | Jenkins met à jour les versions dans Git. Argo CD synchronise le cluster à partir des manifestes Kustomize. | L’équipe choisit un tag de commit et lance Ansible. Docker Compose met à jour les services derrière Nginx. |
+| Vérification | État de synchronisation dans Argo CD et test du catalogue | État des conteneurs et réponse HTTPS de `/api/health` |
+| Sources | [Dépôt de l’approche AKS](https://github.com/MohammedBentimzal/smart-campus-project-) | [Workflow](.github/workflows/compatibility.yml) · [Terraform et Ansible](infra/azure/) · [Compose de production](compose.production.yaml) |
+
+## Lancer le projet en local
+
+### Avec Docker Compose et PostgreSQL
+
+Depuis la racine du dépôt, avec Docker et Compose installés, exécutez les commandes suivantes.
 
 ```sh
-cd backend
-npm ci
-npm test -- --runInBand
-npm run dev
-```
-
-Dans le deuxième terminal, depuis la racine, lancez le site.
-
-```sh
-cd frontend
-npm ci
-npm run dev
-```
-
-Vérifiez http://localhost:8080/api/health puis ouvrez http://localhost:3000.
-Si npm doit compiler SQLite sous Ubuntu et signale un compilateur ou Python
-manquant, installez les outils avec `sudo apt install build-essential python3`
-puis relancez `npm ci` dans le dossier backend.
-
-Plateforme universitaire de réservation de salles — MVP.
-
-- `backend/` : API REST **Node.js / Express / SQLite ou PostgreSQL** (JWT)
-- `frontend/` : application **Next.js (App Router) + Tailwind CSS**
-
-## Architecture
-
-```
-smartcampus/
-├── backend/
-│   ├── Dockerfile              # Image de l'API (multi-stage, non-root)
-│   ├── src/
-│   │   ├── app.js              # Application Express (routes + health)
-│   │   ├── server.js           # Point d'entrée (init DB + listen)
-│   │   ├── config.js           # Config via variables d'environnement
-│   │   ├── db.js               # Double driver SQLite / PostgreSQL + schéma + seed
-│   │   ├── middleware/auth.js  # Vérification du JWT (Bearer)
-│   │   ├── routes/             # auth.js, rooms.js, bookings.js
-│   │   └── services/           # authService.js (login + JWT)
-│   ├── tests/auth.test.js      # Tests Jest (login) + simulation d'échec CI
-│   └── .env.example
-├── frontend/
-│   ├── app/                    # /login, /dashboard, /rooms (App Router)
-│   ├── components/             # Navbar, RoomCard, BookingForm
-│   ├── lib/                    # api.ts (Axios + JWT), types.ts
-│   ├── middleware.ts           # Protection des routes (cookie token)
-│   └── next.config.mjs         # Rewrites /api -> backend
-├── k8s/                        # Deployment, Service, ConfigMap, Secret
-├── infra/
-│   ├── terraform/              # TP6 : module web Nginx appelé deux fois
-│   └── tp-ansible/             # TP7 : serveurs créés par Terraform, configurés par Ansible
-├── .dockerignore
-├── compose.yaml                # Frontend + API + PostgreSQL
-└── Jenkinsfile                 # Pipeline CI/CD
-```
-
-## API REST
-
-| Méthode | Route                         | Auth  | Description                                                  |
-| ------- | ----------------------------- | ----- | ------------------------------------------------------------ |
-| GET     | `/api/health`                 | Non   | État du service                                              |
-| POST    | `/api/auth/login`             | Non   | Connexion, renvoie un JWT                                    |
-| POST    | `/api/auth/register`          | Non   | Inscription (rôle `student`)                                 |
-| GET/PUT | `/api/users/me`               | Oui   | Consulter / modifier son profil                              |
-| GET     | `/api/rooms`                  | Oui   | Salles actives (`?all=1` : admin, inclut les désactivées)    |
-| GET     | `/api/rooms/available`        | Oui   | Salles libres (`date`, `heure_debut`, `heure_fin`, `capacity`, `building`) |
-| GET     | `/api/rooms/:id`              | Oui   | Fiche : équipements + planning du jour (`?date=`)            |
-| POST/PUT/DELETE | `/api/rooms[/:id]`    | Admin | Gestion des salles (`requires_approval` = salle sensible)    |
-| GET/POST/DELETE | `/api/equipments[/:id]` | Oui / Admin | Équipements                                       |
-| GET     | `/api/bookings`               | Oui   | Historique paginé : `page`, `limit`, `status`, `from`, `to` (total dans `X-Total-Count`) ; `all=1` admin |
-| POST    | `/api/bookings`               | Oui   | Réserver (conflit 409, règles métier 422, `purpose`)         |
-| PUT     | `/api/bookings/:id`           | Oui   | Modifier date / horaire / motif (re-vérifie les conflits)    |
-| DELETE  | `/api/bookings/:id`           | Oui   | Annuler (statut `cancelled`, créneau libéré)                 |
-| PATCH   | `/api/bookings/:id/status`    | Admin | Valider (`approved`) ou refuser (`rejected`)                 |
-| GET     | `/api/bookings/calendar`      | Oui   | Planning d'une période (`from`, `to`, `room_id`)             |
-
-Règles métier (modifiables par variables d'environnement) : ouverture `BOOKING_OPEN=08:00` –
-`BOOKING_CLOSE=20:00`, durée max `BOOKING_MAX_HOURS=4`, quota `BOOKING_MAX_ACTIVE=5`
-réservations actives par étudiant. Statuts : `pending`, `approved`, `rejected`, `cancelled`.
-
-## Démarrage
-
-### Backend
-
-```bash
-cd backend
-cp .env.example .env
-npm install
-npm start        # http://localhost:8080
-npm test         # suite Jest
-```
-
-### Frontend
-
-```bash
-cd frontend
-npm install
-npm run dev      # http://localhost:3000
-```
-
-Le frontend proxie `/api/*` vers `http://localhost:8080` (modifiable via `API_URL`).
-
-
-## Tests & CI
-
-```bash
-cd backend && npm test
-```
-
-- Tests unitaires et d'intégration du login dans `backend/tests/auth.test.js`.
-- **Simulation d'échec CI** : la ligne marquée `[CI-FAIL]` permet de faire échouer
-  volontairement le pipeline (ex. `expect(res.status).toBe(500)`).
-- Le `Jenkinsfile` enchaîne : installation, tests backend, build frontend, puis
-  archivage des artefacts.
-
-## Docker
-
-L'image est construite à partir de l'artefact CI `smartcampus-build.tar.gz` (produit
-par Jenkins) et peut tourner seule (SQLite) ou avec PostgreSQL via Compose.
-
-```bash
-# 1) Artefact (même commande que le Jenkinsfile)
-tar --exclude=node_modules -czf smartcampus-build.tar.gz backend frontend
-
-# 2) Image
-docker build -f backend/Dockerfile -t smartcampus:1.0 .
-
-# 3a) Conteneur seul — SQLite persistée dans un volume
-docker run -d --name smartcampus -p 8080:8080 -v smartcampus-data:/data smartcampus:1.0
-
-# 3b) Ou pile complète — API + PostgreSQL
-docker compose up -d
+docker compose up -d --build
 docker compose ps
-docker compose logs -f api
 ```
 
-Le driver de base est choisi par variables d'environnement : `DB_DRIVER=sqlite`
-(défaut) ou `DB_DRIVER=postgres` + `DATABASE_URL` (voir `backend/.env.example`).
-Dans Compose, l'API joint PostgreSQL par le **nom du service** (`postgres`).
+Ouvrez [SmartCampus](http://localhost:3000) et vérifiez [la santé de l’API](http://localhost:8080/api/health). Pour arrêter les services en conservant les volumes, utilisez `docker compose down`.
 
+### Avec Node.js 22 et SQLite
 
+Utilisez deux terminaux ouverts à la racine du dépôt. Sous WSL, vérifiez que `node -p "process.platform"` renvoie `linux`. Installez les dépendances dans l’environnement qui les exécutera, car SQLite utilise un module natif.
 
-## Déclenchement automatique
+**Terminal 1 · API Express**
 
-Le job Jenkins `smartcampus-pipeline` est configuré avec un trigger **Poll SCM**
-(`* * * * *`) : Jenkins interroge le dépôt toutes les minutes et lance le
-pipeline dès qu'un nouveau commit apparaît sur `main`.
+```sh
+cd backend
+npm ci
+npm run dev
+```
 
-Polling vérifié toutes les minutes (`* * * * *`).
+**Terminal 2 · Interface Next.js**
 
-## Sprint 5/6 : sécurité, récupération et démonstration
+```sh
+cd frontend
+npm ci
+npm run dev
+```
 
-- `POST /api/auth/forgot-password` et `/api/auth/reset-password` : jeton aléatoire
-  à usage unique, stocké haché, valable une heure. L’envoi réel requiert `RESEND_API_KEY`,
-  `MAIL_FROM` et `FRONTEND_URL` dans l’environnement du backend.
-- `GET /api/notifications` : historique privé des notifications de réservation.
-- `POST /api/bookings/recurring` : réservations hebdomadaires pour le personnel,
-  2 à 12 occurrences et annulation complète de la série en cas de conflit.
-- `POST /api/bookings/:id/check-in-code` / `POST /api/bookings/check-in` : QR
-  temporaire à usage unique; staff/admin valide l’arrivée. Les no-shows sont
-  annulés et le créneau libéré après 15 minutes.
-- En-têtes de sécurité, CORS configurable et limites de requêtes sont appliqués côté API.
-- Le Jenkinsfile publie le rapport Jest, audite les dépendances de production et
-  peut lancer Compose sur `main` lorsque `COMPOSE_DEPLOY=true` et que Docker Compose
-  est disponible sur l’agent.
+Si la compilation de SQLite sous Ubuntu réclame Python ou un compilateur, installez `build-essential` et `python3`, puis relancez `npm ci` dans `backend/`.
 
-Documents pour la présentation : [guide oral et démonstration](PRESENTATION.md),
-[référence API](docs/OPENAPI.md) et [contrat OpenAPI](docs/openapi.yaml).
+## Vérifier une modification
+
+Après installation des dépendances, lancez les contrôles depuis la racine.
+
+```sh
+npm --prefix backend run test:ci
+npm --prefix frontend run build
+```
+
+Jest produit le rapport de couverture dans `backend/coverage/`. Le build Next.js vérifie la compilation de l’interface.
+
+## Repères dans le dépôt
+
+- [Interface](frontend/app/) et [composants](frontend/components/) — tableaux de bord, calendrier, salles et administration.
+- [Routes de l’API](backend/src/routes/) et [tests](backend/tests/) — comptes, réservations, autorisations et notifications.
+- [Documentation API](docs/OPENAPI.md) et [configuration locale](backend/.env.example).
+- [Infrastructure Azure](infra/azure/README.md) et [configuration de la VM](infra/azure/ansible/).
+
+Les paramètres de développement sont réservés aux essais locaux. Les secrets de production sont gérés avec Ansible Vault. Conservez les clés privées, les fichiers d’environnement et les états Terraform hors du dépôt.
+
+## Équipe
+
+Mohammed Bentimzal · Abdul Nasser Hamma Tinni · Aymen El Abdi
+
+Encadrement — Bouchera Karroum
